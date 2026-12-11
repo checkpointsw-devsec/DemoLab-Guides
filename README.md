@@ -99,7 +99,8 @@ If you want to delete the matching projects and recreate them from scratch, run 
 <details>
 <summary><b>SD-WAN with Smart-1 Unified Management – Hands-On Lab</b> (click to expand)</summary>
 
-**Lab Guide:** [SD-WAN-OnPrem-Lab-Guide.md](PlayBooks/SD-WAN/SD-WAN-OnPrem-Lab-Guide.md)
+**Lab Guide:** 
+<a href="https://checkpointsw-devsec.github.io/DemoLab-Guides/PlayBooks/SD-WAN/" target="_blank" rel="noopener noreferrer">Open HTML Version (open in a new Tab)</a>
 
 **Contents**
 
