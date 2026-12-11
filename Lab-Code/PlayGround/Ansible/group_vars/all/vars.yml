@@ -1,13 +1,13 @@
 # --- Management connection ────────────────────────────────────────────
 checkpoint_server:                    "192.168.30.51"
-checkpoint_session_name:              "SD-WAN policy pack session"
+checkpoint_session_name:              "PlayGround policy pack session"
 checkpoint_ignore_server_certificate: true
 ignore_warnings:                      true
 
 
 # --- Policy package and lazers─────────────────────────────────────────
-branch_policy_package_name:      "SD-WAN-Branch"
-dc_policy_package_name:          "SD-WAN-DC"
+branch_policy_package_name:      "Branch"
+dc_policy_package_name:          "HQ"
 
 # --- Unified resource name map ─────────────────────────────────────────
 resource_name_map: 
@@ -229,7 +229,7 @@ resource_name_map:
   # ── Policy package settings ─────────────────────────────────────────
   branch_package_color:                    "blue"
   dc_package_color:                 "red"
-  package_comments:                 "SD-WAN policy: branch and datacenter layers"
+  package_comments:                 "PlayGround policy: branch and datacenter layers"
   package_layer_branch_position:    1
   package_layer_dc_position:        2
 
