@@ -59,7 +59,7 @@ By default, the script updates existing projects and does not delete anything.
 If you want to delete the matching projects and recreate them from scratch, run the script with these parameters instead:
 
 ```
-.\Sync-LabCodeToGitLab.ps1 -RecreateExisting -Confirm:$false
+.\ImportDemoLabToGitLab.ps1 -RecreateExisting -Confirm:$false
 ```
 </details>
 
