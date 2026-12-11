@@ -47,8 +47,8 @@ Go to the folder that contains the script and run it:
 
 ```
 cd C:\Users\student\Downloads
-Unblock-File -Path .\Sync-LabCodeToGitLab.ps1
-.\Sync-LabCodeToGitLab.ps1
+Unblock-File -Path .\ImportDemoLabToGitLab.ps1
+.\ImportDemoLabToGitLab.ps1 -Apply
 
 ```
 
