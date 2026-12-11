@@ -49,7 +49,7 @@
       check_point.mgmt.cp_mgmt_package:
         name: "{{ branch_policy_package_name }}"
         access: true
-        threat_prevention: false
+        threat_prevention: true
         color: "{{ n.branch_package_color }}"
         comments: "{{ n.package_comments }}"
         installation_targets:
