@@ -445,47 +445,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
         <p>Both sites load, and the Encrypt log shows the VPN path. You should see at least two log entries to 172.30.1.60.</p>
       </div>
       <p>You have a working VPN but no SD-WAN yet.</p>
-      <details class="extra" id="ea-part-0">
-        <summary><span class="chev"></span><span class="tag">EA phase</span>EA Part 0: Enable SD-WAN Blade on the Gateway Objects</summary>
-        <div class="inner">
-          <p><strong>This section has been prepared since it will be fulfilled in the GA!</strong></p>
-          <div class="callout">
-            <p>SD-WAN configuration capabilities in EA Phase stay hidden in SmartConsole until you switch them on at the Management Server. Do this before anything else.</p>
-          </div>
-          <ul>
-            <li>Open an SSH session to the Management Server and log in to Expert mode</li>
-            <li>Check the Web SmartConsole package version:</li>
-          </ul>
-<pre data-lang="bash"><code>autoupdatercli show web_console -f json | jq -r '[.. | objects | select((."package-installed"|tostring)=="true") | ."package-version"] | "Web SmartConsole version is: \(max)"'</code></pre>
-          <ul>
-            <li>If the version is lower than 176, update the package:</li>
-          </ul>
-<pre data-lang="bash"><code>autoupdatercli update_component web_console</code></pre>
-          <ul>
-            <li>Check the current file so you don't add duplicate entries:</li>
-          </ul>
-<pre data-lang="bash"><code>cat $FWDIR/conf/mwc.env</code></pre>
-          <ul>
-            <li>Add the two parameters, but only if they aren't already in the file:</li>
-          </ul>
-<pre data-lang="bash"><code>echo FF_SD_WAN=1 &gt;&gt; $FWDIR/conf/mwc.env
-echo CF_SD_WAN=1 &gt;&gt; $FWDIR/conf/mwc.env</code></pre>
-          <ul>
-            <li>Restart the Web SmartConsole component:</li>
-          </ul>
-<pre data-lang="bash"><code>wsc restart</code></pre>
-          <div class="callout warn">
-            <p>Restarting can disconnect active Web SmartConsole sessions.</p>
-          </div>
-          <ul>
-            <li>Reconnect with SmartConsole</li>
-            <li>Go to <strong>Security Policies</strong> and look in the <strong>Shared Policies</strong> section</li>
-          </ul>
-          <div class="callout result"><span class="label">Expected result</span>
-            <p>The <strong>SD-WAN Policy</strong> entry appears under Shared Policies.</p>
-          </div>
-        </div>
-      </details>
+
       <label class="done-box"><input type="checkbox" id="done-0"> Mark Part 0 as done</label>
     </div>
   </details>
