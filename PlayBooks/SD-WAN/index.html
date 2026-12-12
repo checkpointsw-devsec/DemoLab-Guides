@@ -248,13 +248,6 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
     <p class="group">Start here</p>
     <ol>
       <li><a href="#overview"><span class="num"></span>Overview</a></li>
-      <li><details>
-        <summary><a href="#before-you-start"><span class="num"></span>Before you start</a><span class="tchev" aria-hidden="true"></span></summary>
-        <ol>
-          <li><a href="#lab-access">Lab access</a></li>
-          <li><a href="#lab-setup">Lab setup</a></li>
-        </ol>
-      </details></li>
     </ol>
     <p class="group">Lab parts</p>
     <ol>
@@ -391,36 +384,6 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
         </tbody>
       </table></div>
       <p>The management path is simple: the Management Server installs the SD-WAN Policy with the Access Control policy. The SD-WAN process on each gateway then enforces it.</p>
-    </div>
-  </details>
-</section>
-
-<section class="part" id="before-you-start">
-  <details open>
-    <summary><span class="chev"></span><h2>Before you start</h2></summary>
-    <div class="body">
-      <details class="sub" id="lab-access" open>
-        <summary><span class="chev"></span><h3>Lab access</h3></summary>
-        <div class="inner">
-          <p>Your trainer gives you the login details for every lab machine through the lab portal. Keep them there. Don't type them into notes, scripts, or browser password stores, and don't paste them into this guide.</p>
-        </div>
-      </details>
-      <details class="sub" id="lab-setup" open>
-        <summary><span class="chev"></span><h3>Lab setup</h3></summary>
-        <div class="inner">
-          <div class="table-wrap"><table>
-            <thead><tr><th>Component</th><th>Gaia version used in this lab</th></tr></thead>
-            <tbody>
-              <tr><td>Management Server</td><td>R82.20</td></tr>
-              <tr><td>Security Gateway or ClusterXL</td><td>R82.20</td></tr>
-              <tr><td>Spark Firewall (if your topology includes one)</td><td>R82.00.11</td></tr>
-            </tbody>
-          </table></div>
-          <div class="callout"><span class="label">📌 Note for policy package installation</span>
-            <p>The SD-WAN Policy is a shared Policy and gets installed on Gateways as part of the Access Control policy installation. If a new or modified Access Control install fails on any gateway in the run, the SD-WAN Policy is also not enforced.</p>
-          </div>
-        </div>
-      </details>
     </div>
   </details>
 </section>
