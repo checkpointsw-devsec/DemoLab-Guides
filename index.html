@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="DemoLab Guides start page: lab environment, topology, portal tenant, trust relation and repository sync.">
+<title>DemoLab Guides</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif;
+  --cond:"Barlow Semi Condensed","Arial Narrow","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --bg:#E7ECF0; --panel:#FFFFFF; --row:#EDF2F6; --rule:#C9D3DC;
+  --ink:#16263A; --muted:#5B6979; --accent:#0B4F8A; --accent-soft:#DCE9F5;
+  --code-bg:#16263A; --code-ink:#E3EAF0;
+  --warn:#A3361F; --warn-bg:#FBEAE6;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121B25; --panel:#18232F; --row:#1F2C39; --rule:#2D3B4A;
+    --ink:#E3EAF0; --muted:#93A3B3; --accent:#8CC4F5; --accent-soft:#1D3247;
+    --code-bg:#0D141C; --code-ink:#E3EAF0;
+    --warn:#F0A08C; --warn-bg:#33201B;
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--font)}
+a{color:var(--accent)}
+main{max-width:72rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+header.page{margin-bottom:1.75rem}
+.label{margin:0;color:var(--muted);font:600 .8rem/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase}
+h1{margin:.35rem 0 .5rem;font:700 clamp(2rem,4vw,2.75rem)/1.1 var(--cond)}
+.lead{margin:0;max-width:46rem;color:var(--muted)}
+
+details.section{margin:0 0 .85rem;background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+details.section>summary{display:flex;align-items:center;gap:.9rem;padding:1rem 1.2rem;cursor:pointer;list-style:none}
+details.section>summary::-webkit-details-marker{display:none}
+details.section>summary::before{content:"";flex:none;width:.55rem;height:.55rem;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+details.section[open]>summary::before{transform:rotate(45deg)}
+details.section>summary:hover{background:var(--row)}
+details.section>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.num{flex:none;min-width:1.4rem;color:var(--accent);font:700 .95rem/1 var(--cond);font-variant-numeric:tabular-nums}
+.title{flex:1;font:600 1.2rem/1.25 var(--cond)}
+.title small{display:block;margin-top:.15rem;color:var(--muted);font:400 .9rem/1.3 var(--font)}
+.open-new{flex:none;font-size:.9rem;white-space:nowrap}
+.body{padding:1.1rem 1.2rem 1.3rem;border-top:1px solid var(--rule)}
+
+.frame{display:block;width:100%;height:80vh;min-height:28rem;border:1px solid var(--rule);border-radius:8px;background:#fff}
+.status{margin:0;color:var(--muted)}
+.status.error{padding:.75rem 1rem;border-radius:8px;background:var(--warn-bg);color:var(--warn)}
+
+.md{overflow-wrap:anywhere}
+.md>:first-child{margin-top:0}
+.md>:last-child{margin-bottom:0}
+.md h1,.md h2,.md h3,.md h4{font-family:var(--cond);line-height:1.2;margin:1.4rem 0 .5rem}
+.md img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
+.md code{padding:.1rem .35rem;border-radius:4px;background:var(--row);font:.92em var(--mono)}
+.md pre{padding:.9rem 1rem;border-radius:8px;background:var(--code-bg);color:var(--code-ink);overflow-x:auto}
+.md pre code{padding:0;background:none;color:inherit}
+.md blockquote{margin:1rem 0;padding:.25rem 1rem;border-left:3px solid var(--accent);background:var(--accent-soft)}
+.md table{border-collapse:collapse;display:block;max-width:100%;overflow-x:auto}
+.md th,.md td{padding:.45rem .7rem;border:1px solid var(--rule);text-align:left}
+
+@media (max-width:40rem){
+  .open-new{display:none}
+  .frame{height:70vh}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="page">
+    <p class="label">Check Point / DemoLab</p>
+    <h1>DemoLab Guides</h1>
+    <p class="lead">Expand a section to read it here. Each section loads the current version of its guide when you open it.</p>
+  </header>
+
+  <details class="section" data-kind="frame" data-src="PlayBooks/Shared-Books/Environment/index.html">
+    <summary>
+      <span class="num">01</span>
+      <span class="title">TechPoint Environment<small>Lab topology, how to connect, credentials and VM recovery</small></span>
+      <a class="open-new" href="PlayBooks/Shared-Books/Environment/index.html" target="_blank" rel="noopener">Open in new tab</a>
+    </summary>
+    <div class="body"></div>
+  </details>
+
+  <details class="section" data-kind="frame" data-src="PlayBooks/Shared-Books/index.html">
+    <summary>
+      <span class="num">02</span>
+      <span class="title">Lab network topology<small>Interactive map of sites, devices, interfaces and addresses</small></span>
+      <a class="open-new" href="PlayBooks/Shared-Books/index.html" target="_blank" rel="noopener">Open in new tab</a>
+    </summary>
+    <div class="body"></div>
+  </details>
+
+  <details class="section" data-kind="markdown" data-src="PlayBooks/Shared-Books/Portal-Test-Tenent.md">
+    <summary>
+      <span class="num">03</span>
+      <span class="title">Create a test tenant in the Check Point Portal<small>Register a new tenant for the lab</small></span>
+      <a class="open-new" href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/Portal-Test-Tenent.md" target="_blank" rel="noopener">Open in new tab</a>
+    </summary>
+    <div class="body"></div>
+  </details>
+
+  <details class="section" data-kind="markdown" data-src="PlayBooks/Shared-Books/Trust-relation.md">
+    <summary>
+      <span class="num">04</span>
+      <span class="title">Trust between Management Server and Portal<small>Connect the on-premises management server and gateways to the tenant</small></span>
+      <a class="open-new" href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/Trust-relation.md" target="_blank" rel="noopener">Open in new tab</a>
+    </summary>
+    <div class="body"></div>
+  </details>
+
+  <details class="section" data-kind="markdown" data-src="PlayBooks/Shared-Books/Sync-repo.md">
+    <summary>
+      <span class="num">05</span>
+      <span class="title">Sync the lab code to GitLab<small>Import the DemoLab projects on HQ-Windows</small></span>
+      <a class="open-new" href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/Sync-repo.md" target="_blank" rel="noopener">Open in new tab</a>
+    </summary>
+    <div class="body"></div>
+  </details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js" integrity="sha384-SJ+I3dJg+sJEce9OVHQmvC9rdBsK1s2PWpTgyRszuNqNkiAqsN0HivO/4vjD7EE9" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js" integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV" crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  function message(body, text, isError) {
+    var p = document.createElement('p');
+    p.className = isError ? 'status error' : 'status';
+    p.textContent = text;
+    body.replaceChildren(p);
+  }
+
+  function loadFrame(section, body) {
+    var frame = document.createElement('iframe');
+    frame.className = 'frame';
+    frame.src = section.dataset.src;
+    frame.title = section.querySelector('.title').firstChild.textContent.trim();
+    body.replaceChildren(frame);
+  }
+
+  async function loadMarkdown(section, body) {
+    message(body, 'Loading…');
+    var src = new URL(section.dataset.src, document.baseURI);
+    try {
+      if (!window.marked || !window.DOMPurify) throw new Error('The Markdown renderer could not be loaded. Check your internet connection.');
+      var response = await fetch(src, { cache: 'no-cache' });
+      if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + section.dataset.src);
+      var html = DOMPurify.sanitize(marked.parse(await response.text(), { gfm: true }));
+      var md = document.createElement('div');
+      md.className = 'md';
+      md.innerHTML = html;
+      // Relative links and images in the Markdown are relative to the .md file, not this page.
+      md.querySelectorAll('img[src]').forEach(function (img) {
+        img.src = new URL(img.getAttribute('src'), src).href;
+        img.loading = 'lazy';
+      });
+      md.querySelectorAll('a[href]').forEach(function (a) {
+        if (a.getAttribute('href').charAt(0) === '#') return;
+        a.href = new URL(a.getAttribute('href'), src).href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      });
+      body.replaceChildren(md);
+    } catch (err) {
+      var hint = location.protocol === 'file:'
+        ? ' Browsers block reading local files. Serve the folder instead, for example: python -m http.server 8000, then open http://localhost:8000/'
+        : '';
+      message(body, 'Could not load this guide. ' + err.message + hint, true);
+      section.dataset.loaded = '';
+    }
+  }
+
+  document.querySelectorAll('details.section').forEach(function (section) {
+    section.querySelector('.open-new').addEventListener('click', function (e) { e.stopPropagation(); });
+    section.addEventListener('toggle', function () {
+      if (!section.open || section.dataset.loaded) return;
+      section.dataset.loaded = '1';
+      var body = section.querySelector('.body');
+      if (section.dataset.kind === 'frame') loadFrame(section, body);
+      else loadMarkdown(section, body);
+    });
+  });
+})();
+</script>
+</body>
+</html>
