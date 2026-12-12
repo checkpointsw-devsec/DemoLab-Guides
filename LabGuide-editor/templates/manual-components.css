@@ -1,0 +1,17 @@
+/* Editor components that do not appear in the starter Field Manual. */
+:root { --rule: var(--line); }
+.rail .sub-link { padding-left: 1.65rem; font-size: .9rem; }
+.f-body { font-family: "Segoe UI", system-ui, sans-serif; }
+.f-cond { font-family: "Arial Narrow", sans-serif; }
+.f-mono { font-family: var(--mono); }
+.table-wrap { max-width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; }
+th, td { padding: .5rem .75rem; border: 1px solid var(--line); text-align: left; }
+figure { margin: 1rem 0; }
+figure img { max-width: 100%; height: auto; }
+figcaption { color: var(--muted); }
+.callout, .questions, .facts { background: var(--tint); padding: .9rem 1rem; border-radius: 8px; margin-block: 1rem; }
+.callout.warn { border-left: 3px solid #b65b2a; }
+.fact b { margin-right: .55rem; }
+.extra summary .tag { margin-right: .5rem; }
+summary h3 { display: inline; }

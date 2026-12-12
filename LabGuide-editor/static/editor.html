@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mc-token" content="{{MC_TOKEN}}">
+<title>DemoLab | Guide editor</title>
+<style>
+:root{
+  --font:"Segoe UI",system-ui,-apple-system,sans-serif;
+  --bg:#f7f8f6; --panel:#fff; --row:#e5f1e9; --rule:#dce3db; --ink:#1c2926; --muted:#55665d;
+  --accent:#17694e; --accent-ink:#fff; --hot:#E8590C; --danger:#A3361F;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#121b17; --panel:#18251e; --row:#243f2e; --rule:#334639; --ink:#e6eee6; --muted:#acbaae;
+    --accent:#9bd6af; --accent-ink:#121b17; --danger:#F0A08C; color-scheme:dark}
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--panel);border-radius:6px;padding:5px 10px}
+button:hover{background:var(--row)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid var(--rule);border-radius:6px;padding:5px 8px;background:var(--panel)}
+textarea{min-height:160px;font:12px/1.4 ui-monospace,Consolas,monospace}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.logo{font-weight:700;margin-right:8px;letter-spacing:.02em}
+.sep{width:1px;height:22px;background:var(--rule);margin:0 4px}
+.fmt button{min-width:32px;padding:5px 8px}
+.fmt{display:inline-flex;gap:6px;align-items:center}
+#font-pick{width:96px;padding:5px 6px}
+.emo{position:relative}
+.emo-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:360px;max-width:92vw;background:var(--panel);
+  border:1px solid var(--rule);border-radius:10px;box-shadow:0 8px 24px rgba(10,20,30,.25);padding:10px}
+.emo-pop[hidden]{display:none}
+.emo-list{max-height:340px;overflow-y:auto;margin-top:8px}
+.emo-list h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 2px 4px}
+.emo-list h4:first-child{margin-top:2px}
+.emo-list button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:6px;background:none;padding:3px 6px}
+.emo-list button:hover,.emo-list button.on{background:var(--row)}
+.emo-list .e{font-size:18px;width:26px;text-align:center}
+.emo-list .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emo-list .s{font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
+.emo-foot{font-size:11px;color:var(--muted);margin:8px 2px 0}
+.path{margin-left:auto;color:var(--muted);font-size:12px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{font-size:12px;color:var(--muted);min-width:120px;text-align:right}
+#status.err{color:var(--danger);font-weight:600}
+
+/* three columns */
+.app{flex:1;display:grid;grid-template-columns:220px minmax(0,1fr) 300px;min-height:0}
+.palette,.props{background:var(--panel);overflow-y:auto;padding:12px}
+.palette{border-right:1px solid var(--rule)}
+.props{border-left:1px solid var(--rule)}
+.palette h3,.props h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.palette h3:first-child,.props h3:first-child{margin-top:0}
+.item{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:6px;
+  background:var(--panel);cursor:grab;user-select:none}
+.item:hover{border-color:var(--accent);background:var(--row)}
+.item:active{cursor:grabbing}
+.item[hidden]{display:none}
+.item .ic{width:22px;text-align:center;color:var(--accent);font-weight:700}
+.hint{font-size:12px;color:var(--muted);margin:10px 0}
+.stage{min-width:0;display:flex}
+#canvas{flex:1;border:0;width:100%;height:100%;background:var(--bg)}
+
+/* properties */
+.field{margin:0 0 10px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.field.check label{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.btns button{padding:4px 8px;font-size:13px}
+.danger{color:var(--danger)}
+.kbd{font:11px ui-monospace,Consolas,monospace;border:1px solid var(--rule);border-radius:4px;padding:0 4px;background:var(--row)}
+.props .type{font-size:16px;font-weight:700;margin:0 0 10px}
+
+/* dialogs */
+dialog{border:1px solid var(--rule);border-radius:10px;padding:0;width:min(720px,94vw);background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(10,20,30,.45)}
+.dlg{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.dlg h2{margin:0;font-size:18px}
+.row{display:flex;gap:6px;align-items:center}
+.row input{flex:1}
+.browser{border:1px solid var(--rule);border-radius:8px;height:300px;overflow:auto;background:var(--bg)}
+.browser .cur{position:sticky;top:0;background:var(--row);padding:6px 10px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--rule);word-break:break-all}
+.browser button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:5px 10px}
+.browser button:hover{background:var(--row)}
+.browser .dir::before{content:"\1F4C1  "}
+.browser .file::before{content:"\1F4C4  "}
+.browser .md{color:var(--muted)}
+.actions{display:flex;justify-content:flex-end;gap:8px}
+.note{font-size:12px;color:var(--muted)}
+.warn{font-size:12px;color:var(--danger)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="logo">DemoLab Guide Editor</span>
+  <button id="btn-new" title="Start an unsaved copy of the Field Manual">New manual</button>
+  <button id="btn-open" title="Edit an existing Field Manual or legacy lab guide">Open&hellip;</button>
+  <button id="btn-export" class="primary" title="Write index.html, the Markdown file and images">Export&hellip;</button>
+  <button id="btn-preview" title="Open the exported page in a new tab">Preview</button>
+  <span class="sep"></span>
+  <button id="btn-undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
+  <button id="btn-redo" title="Redo (Ctrl+Y)">&#8631; Redo</button>
+  <span class="sep"></span>
+  <span class="fmt">
+    <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+    <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+    <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    <button data-cmd="strikeThrough" title="Strike through"><s>S</s></button>
+    <select id="font-pick" title="Font of the selected words" aria-label="Font">
+      <option value="" selected>Font&hellip;</option>
+      <option value="f-body" style="font-family:Barlow,'Segoe UI',sans-serif">Barlow (text)</option>
+      <option value="f-cond" style="font-family:'Barlow Semi Condensed','Arial Narrow',sans-serif">Barlow Semi Condensed (headings)</option>
+      <option value="f-mono" style="font-family:ui-monospace,Consolas,monospace">Monospace (code)</option>
+      <option value="none">Default (remove font)</option>
+    </select>
+    <button data-cmd="code" title="Inline code"><code>&lt;/&gt;</code></button>
+    <button data-cmd="link" title="Insert link">Link</button>
+    <button data-cmd="unlink" title="Remove link">Unlink</button>
+    <button data-cmd="clear" title="Remove formatting from the selection">Clear</button>
+  </span>
+  <span class="emo">
+    <button id="btn-emoji" title="Insert an emoji at the cursor" aria-haspopup="true" aria-expanded="false">&#128512; Emoji &#9662;</button>
+    <div class="emo-pop" id="emoji-pop" hidden>
+      <input type="text" id="emoji-q" placeholder="Search: done, warning, firewall, :lock:&hellip;" aria-label="Search emoji" autocomplete="off">
+      <div class="emo-list" id="emoji-list" role="listbox" aria-label="Emoji"></div>
+      <p class="emo-foot">Enter inserts the first match, Esc closes. Put a word after status icons, e.g. "&#9989; Done".</p>
+    </div>
+  </span>
+  <span class="path" id="doc-path">Unsaved page</span>
+  <span id="status" role="status"></span>
+</header>
+
+<div class="app">
+  <aside class="palette" id="palette" aria-label="Components"></aside>
+  <section class="stage"><iframe id="canvas" title="Page canvas"></iframe></section>
+  <aside class="props" id="props" aria-label="Properties"></aside>
+</div>
+
+<dialog id="dlg-open">
+  <form method="dialog" class="dlg" id="form-open">
+    <h2>Open an existing page</h2>
+    <div class="row"><input type="text" id="open-path" placeholder="C:\path\to\folder\index.html" aria-label="Path"><button type="button" id="open-go">Go</button></div>
+    <div class="browser" id="open-browser"></div>
+    <p class="note">Pick an <code>.html</code> file. Its <code>images</code> folder is used for the pictures in the page.</p>
+    <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="open-load">Load</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-export">
+  <form method="dialog" class="dlg" id="form-export">
+    <h2>Export</h2>
+    <div class="field"><label for="exp-path">HTML file (or folder)</label>
+      <div class="row"><input type="text" id="exp-path" placeholder="C:\path\to\folder\index.html"><button type="button" id="exp-go">Browse</button></div></div>
+    <div class="field"><label for="exp-md">Markdown file name (same folder, leave empty to skip)</label>
+      <input type="text" id="exp-md" placeholder="Lab-Guide.md"></div>
+    <div class="browser" id="exp-browser"></div>
+    <p class="note">Images used by the page are copied into the <code>images</code> subfolder next to the HTML file. You are asked before an existing file is replaced.</p>
+    <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="exp-do">Export</button></div>
+  </form>
+</dialog>
+
+<script src="/static/core.js"></script>
+<script src="/static/emoji.js"></script>
+<script src="/static/editor.js"></script>
+</body>
+</html>
