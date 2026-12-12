@@ -12,6 +12,8 @@ python server.py
 Python 3.9+ only, no packages to install. The browser opens `http://127.0.0.1:8765/?token=...`.
 The token changes on every start; use the URL printed in the console. Stop with Ctrl+C.
 
+The editor starts with the **Open** dialog. Browse to any `.html` guide (use `..` above a drive root, for example `C:\`, to switch drives) or cancel to keep editing your last draft. If the Field Manual files (`demolab-manual.html`, `guide-assets/`) are not in the repository, **New manual** starts a blank guide in the standard layout.
+
 ## Use
 
 - **New manual** starts an unsaved copy of the repository's Field Manual, including its five chapters and chapter rail. To edit the original instead, choose **Open...** and select `demolab-manual.html` in the parent folder. Nothing is written until you export.

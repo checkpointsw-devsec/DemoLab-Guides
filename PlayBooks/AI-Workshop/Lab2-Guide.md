@@ -79,7 +79,7 @@ Branch-Win10 (10.160.200.70) – user workstation at the branch site. Use it to 
 
 ### Lab Topology
 
-<a href="https://checkpointsw-devsec.github.io/DemoLab-Guides/Notes/index.html" target="_blank" rel="noopener noreferrer">Lab topology</a>
+<a href="https://checkpointsw-devsec.github.io/DemoLab-Guides/PlayBooks/Shared-Books/index.html" target="_blank" rel="noopener noreferrer">Lab topology</a>
 
 <img width="2193" height="1168" alt="image" src="https://github.com/user-attachments/assets/00713b2e-c73f-4ab4-9876-8205d622c3c5" />
 

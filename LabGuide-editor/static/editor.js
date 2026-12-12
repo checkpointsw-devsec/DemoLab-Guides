@@ -10,7 +10,7 @@ const DRAFT_KEY = 'myConverter.draft';
 
 let template;
 const pageStyles = () => doc.layout === 'manual' ? template.manualCss : template.css;
-const freshManual = () => structuredClone(template.manual);
+const freshManual = () => structuredClone(template.manual || template.blank);
 let BROWSE_ROOT = '';
 let doc = null;          // the document model
 let cdoc = null;         // canvas document (iframe)
@@ -707,12 +707,31 @@ function format(cmd) {
     if (inCode && el.contains(inCode)) inCode.replaceWith(cdoc.createTextNode(inCode.textContent));
     else if (!s.isCollapsed) cdoc.execCommand('insertHTML', false, '<code>' + MC.esc(s.toString()) + '</code>');
   } else if (cmd === 'link') {
-    if (s.isCollapsed) { status('Select the text that should become a link.'); return; }
-    const url = window.prompt('Link address (https://... or #anchor-id)', 'https://');
-    if (!url || /^\s*(javascript|vbscript|data):/i.test(url)) return;
-    cdoc.execCommand('createLink', false, url.trim());
+    const linkOf = n => {
+      const e = n && (n.nodeType === 1 ? n : n.parentElement);
+      const a = e && e.closest('a[href]');
+      return a && el.contains(a) ? a : null;
+    };
+    let link = linkOf(s.anchorNode) || linkOf(s.focusNode);
+    if (!link && !s.isCollapsed) {
+      const r = s.getRangeAt(0);
+      link = [...el.querySelectorAll('a[href]')].find(a => r.intersectsNode(a)) || null;
+    }
+    if (s.isCollapsed && !link) { status('Select the text that should become a link, or click into an existing link.'); return; }
+    const url = window.prompt(link ? 'Link address (clear it to remove the link)' : 'Link address (https://... or #anchor-id)',
+      link ? link.getAttribute('href') : 'https://');
+    if (url === null || /^\s*(javascript|vbscript|data):/i.test(url)) return;
+    if (!url.trim()) {
+      if (link) unwrap(link);
+    } else if (link && (s.isCollapsed || (link.contains(s.anchorNode) && link.contains(s.focusNode)))) {
+      link.setAttribute('href', url.trim());
+    } else {
+      cdoc.execCommand('createLink', false, url.trim());
+    }
     el.querySelectorAll('a[href]').forEach(a => {
-      if (/^https?:/i.test(a.getAttribute('href')) && !a.target) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      const external = /^https?:/i.test(a.getAttribute('href'));
+      if (external && !a.target) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      if (!external && a.target === '_blank') { a.removeAttribute('target'); a.removeAttribute('rel'); }
     });
   } else if (cmd === 'clear') {
     if (!s.isCollapsed) cdoc.execCommand('insertText', false, s.toString());
@@ -1126,8 +1145,9 @@ function makeBrowser(box, onFile, onDir) {
     const r = await api('/api/ls', { path });
     if (!r.ok) { status(r.j.error || 'Cannot open folder', true); return; }
     cur = r.j.path;
-    onDir(cur);
-    box.innerHTML = `<div class="cur">${MC.esc(cur)}</div>` +
+    const drives = cur === template.drives;
+    onDir(drives ? '' : cur);
+    box.innerHTML = `<div class="cur">${drives ? 'This PC' : MC.esc(cur)}</div>` +
       (r.j.parent ? '<button type="button" class="dir" data-up="1">..</button>' : '') +
       r.j.dirs.map(d => `<button type="button" class="dir" data-d="${MC.attr(d)}">${MC.esc(d)}</button>`).join('') +
       r.j.files.map(f => `<button type="button" class="file${/\.md$/i.test(f) ? ' md' : ''}" data-f="${MC.attr(f)}">${MC.esc(f)}</button>`).join('');
@@ -1135,7 +1155,7 @@ function makeBrowser(box, onFile, onDir) {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.up) go(r.j.parent);
-      else if (b.dataset.d != null) go(joinPath(cur, b.dataset.d));
+      else if (b.dataset.d != null) go(drives ? b.dataset.d : joinPath(cur, b.dataset.d));
       else if (b.dataset.f != null) onFile(joinPath(cur, b.dataset.f), b.dataset.f, false);
     };
     box.ondblclick = e => {
@@ -1288,6 +1308,7 @@ async function start() {
   updateUndoButtons();
   buildCanvas();
   showProps();
+  $('#btn-open').click();
 }
 
 start();

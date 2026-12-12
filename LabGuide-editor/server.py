@@ -8,9 +8,11 @@ that is printed at start-up (it is exchanged for an HttpOnly, SameSite=Strict co
 import argparse
 import hashlib
 import json
+import os
 import re
 import secrets
 import shutil
+import string
 import sys
 import threading
 import webbrowser
@@ -28,6 +30,10 @@ TEMPLATE = APP_DIR / "templates" / "base.html"
 STAGING = APP_DIR / "workspace" / "images"   # images dropped into the editor before the first export
 DEFAULT_BROWSE = APP_DIR.parent
 GUIDE_ASSETS = APP_DIR.parent / "guide-assets"
+DRIVES = "::drives"   # pseudo folder above a Windows drive root: lists the local drives
+BLANK_PAGE = {"version": 1, "title": "New lab guide", "description": "", "brand": "", "sideTitle": "", "quick": None,
+              "blocks": [{"type": "hero", "id": "overview", "title": "New lab guide", "lead": "Describe the lab.",
+                          "toc": {"show": False, "label": "", "num": "", "group": ""}, "children": []}]}
 
 STATIC_FILES = {"editor.html": "text/html; charset=utf-8", "core.js": "text/javascript; charset=utf-8",
                 "editor.js": "text/javascript; charset=utf-8", "emoji.js": "text/javascript; charset=utf-8"}
@@ -40,7 +46,7 @@ MAX_JSON = 30 * 1024 * 1024
 COOKIE = "mc_session"
 # Editor page: only our own script files run; the canvas (srcdoc iframe) inherits this policy.
 EDITOR_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-              "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' about:; "
+              "font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src 'self' about:; "
               "object-src 'none'; base-uri 'self'; form-action 'self'")
 
 
@@ -57,6 +63,23 @@ def template_css():
     src = TEMPLATE.read_text(encoding="utf-8")
     start = src.index("<style>") + len("<style>\n")
     return src[start:src.index("</style>")]
+
+
+def field_manual():
+    """The optional Field Manual starter; the editor still works on regular guides without it."""
+    try:
+        manual = mc_parser.parse_page((APP_DIR.parent / "demolab-manual.html").read_text(encoding="utf-8"))
+        if manual.get("layout") != "manual":
+            return {}
+        components = (APP_DIR / "templates" / "manual-components.css").read_text(encoding="utf-8")
+        return {"manual": manual, "manualCss": (GUIDE_ASSETS / "demolab.css").read_text(encoding="utf-8") + "\n" + components,
+                "mapScript": (GUIDE_ASSETS / "live-map.js").read_text(encoding="utf-8")}
+    except (OSError, ValueError):
+        return {}
+
+
+def list_drives():
+    return [f"{c}:\\" for c in string.ascii_uppercase if os.path.exists(f"{c}:\\")]
 
 
 def safe_image_name(name):
@@ -245,16 +268,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(HTTPStatus.OK, (STATIC_DIR / name).read_bytes(), STATIC_FILES[name])
         if url.path == "/api/template":
             try:
-                manual = mc_parser.parse_page((APP_DIR.parent / "demolab-manual.html").read_text(encoding="utf-8"))
-                if manual.get("layout") != "manual":
-                    raise ValueError("demolab-manual.html is not a Field Manual")
-                manual_css = (GUIDE_ASSETS / "demolab.css").read_text(encoding="utf-8")
-                components = (APP_DIR / "templates" / "manual-components.css").read_text(encoding="utf-8")
-                return self.json(HTTPStatus.OK, {"css": template_css(), "browseRoot": str(DEFAULT_BROWSE),
-                                 "manual": manual, "manualCss": manual_css + "\n" + components,
-                                 "mapScript": (GUIDE_ASSETS / "live-map.js").read_text(encoding="utf-8")})
+                css = template_css()
             except (OSError, ValueError) as e:
-                return self.error(HTTPStatus.INTERNAL_SERVER_ERROR, f"Cannot load the guide templates: {e}")
+                return self.error(HTTPStatus.INTERNAL_SERVER_ERROR, f"Cannot load the page template: {e}")
+            return self.json(HTTPStatus.OK, {"css": css, "browseRoot": str(DEFAULT_BROWSE), "blank": BLANK_PAGE,
+                                             "drives": DRIVES if os.name == "nt" else "", **field_manual()})
         m = re.fullmatch(r"/(?:work|preview)/images/([^/]+)", url.path)
         if m:
             p = find_image(m.group(1))
@@ -289,6 +307,8 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------ API
     def api_ls(self):
         data = self.read_json()
+        if os.name == "nt" and data.get("path") == DRIVES:
+            return self.json(HTTPStatus.OK, {"path": DRIVES, "parent": "", "dirs": list_drives(), "files": []})
         p = resolve_path(data.get("path") or str(DEFAULT_BROWSE))
         if p.is_file():
             p = p.parent
@@ -302,7 +322,8 @@ class Handler(BaseHTTPRequestHandler):
                 dirs.append(c.name)
             elif c.suffix.lower() in (".html", ".htm", ".md"):
                 files.append(c.name)
-        self.json(HTTPStatus.OK, {"path": str(p), "parent": str(p.parent) if p.parent != p else "",
+        parent = str(p.parent) if p.parent != p else (DRIVES if os.name == "nt" else "")
+        self.json(HTTPStatus.OK, {"path": str(p), "parent": parent,
                                   "dirs": dirs, "files": files})
 
     def api_load(self):

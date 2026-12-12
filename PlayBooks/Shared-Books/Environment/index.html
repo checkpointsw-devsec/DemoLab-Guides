@@ -9,7 +9,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-
 :root{
   --font:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif;
   --cond:"Barlow Semi Condensed","Arial Narrow","Segoe UI",system-ui,sans-serif;
@@ -116,7 +115,6 @@ body:has(#nav-hide:checked) .to-top{display:none}
 
 /* done marks in sidebar (pure CSS via :has) */
 
-
 /* ---------- header ---------- */
 .hero{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:28px 32px;margin-bottom:24px}
 .hero h1{font:700 34px/1.15 var(--cond);margin:0 0 12px}
@@ -164,7 +162,6 @@ ol.steps{counter-reset:step;list-style:none;padding-left:0}
 ol.steps > li{counter-increment:step;position:relative;padding-left:2.2em;margin:12px 0}
 ol.steps > li::before{content:counter(step);position:absolute;left:0;top:1px;width:1.6em;height:1.6em;border-radius:50%;
   background:var(--accent);color:var(--panel);font:700 13px/1.6em var(--cond);text-align:center}
-
 
 /* ---------- content elements ---------- */
 /* font switch for selected words (editor "Font" menu) */
@@ -268,7 +265,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 
 <section class="part" id="introduction">
   <details open>
-    <summary><span class="chev"></span><h2><span class="num">Chapter 1</span>Read the lab topology</h2></summary>
+    <summary><span class="chev"></span><h2><span class="num">1</span>Read the lab topology</h2></summary>
     <div class="body">
       <p>The diagram places HQ on the left and the branches on the right, with the ISP1 and ISP2 routers between them.</p>
       <ul>
@@ -284,7 +281,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 
 <section class="part" id="how-to-connect">
   <details open>
-    <summary><span class="chev"></span><h2><span class="num">Chapter 2</span>Start your lab session</h2></summary>
+    <summary><span class="chev"></span><h2><span class="num">2</span>Start your lab session</h2></summary>
     <div class="body">
       <ol class="steps">
         <li>Open the web link in the instructor's invitation email.</li>
@@ -298,7 +295,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 
 <section class="part" id="credentials">
   <details open>
-    <summary><span class="chev"></span><h2><span class="num">Chapter 3</span>Find credentials and lab services</h2></summary>
+    <summary><span class="chev"></span><h2><span class="num">3</span>Find credentials and lab services</h2></summary>
     <div class="body">
       <p>For Windows, use the <a href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/Environment/TechPoint_Environment.md#how-to-access" target="_blank" rel="noopener noreferrer">desktop sign-in details</a>. For HQ-Linux, RADIUS, GitLab and AWX, use the <a href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/Environment/TechPoint_Environment.md#how-to-connect" target="_blank" rel="noopener noreferrer">service logins in the environment guide</a>. If your instructor issued different credentials, use those for your session.</p>
       <details class="sub" id="hq-linux" open>
@@ -325,7 +322,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 
 <section class="part" id="how-to-access">
   <details open>
-    <summary><span class="chev"></span><h2><span class="num">Chapter 4</span>Open a desktop and reach other devices</h2></summary>
+    <summary><span class="chev"></span><h2><span class="num">4</span>Open a desktop and reach other devices</h2></summary>
     <div class="body">
       <ol class="steps">
         <li>Choose <strong>HQ-Win10</strong> or <strong>Branch-Win10</strong> for the site you want to work in.
@@ -344,7 +341,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
 
 <section class="part" id="reset-or-revert-a-vm">
   <details open>
-    <summary><span class="chev"></span><h2><span class="num">Chapter 5</span>Reset or revert a VM</h2></summary>
+    <summary><span class="chev"></span><h2><span class="num">5</span>Reset or revert a VM</h2></summary>
     <div class="body">
       <p>Return to <strong>VM List</strong> and select the affected virtual machine. Check its name and site before choosing the reset or revert action.</p>
       <div class="callout warn"><span class="label">⚠️ Before reverting</span>
