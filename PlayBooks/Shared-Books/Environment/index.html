@@ -1,161 +1,94 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lab network topology</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --font:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif;
-  --cond:"Barlow Semi Condensed","Arial Narrow","Segoe UI",system-ui,sans-serif;
-  --bg:#E7ECF0; --panel:#F8FAFB; --ink:#16263A; --muted:#5B6979; --rule:#C9D3DC;
-  --site:#F1F4F7; --site-edge:#A9B7C4; --node:#FFFFFF; --node-edge:#7F8E9C;
-  --isp1:#1D6BB0; --isp2:#B47E0C; --lan:#6A7B8C; --oob:#AD3B6C; --xatt:#4C8636; --inet:#16263A;
-  --sel:#0B4F8A; --dim:.13; --row:#EDF2F6;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#121B25; --panel:#18232F; --ink:#E3EAF0; --muted:#93A3B3; --rule:#2D3B4A;
-    --site:#1B2733; --site-edge:#3A4A5B; --node:#22303E; --node-edge:#6C7D8E;
-    --isp1:#5EA8EA; --isp2:#E4B648; --lan:#8C9CAC; --oob:#E37CA8; --xatt:#8DC67B; --inet:#E3EAF0;
-    --sel:#8CC4F5; --dim:.16; --row:#1F2C39;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#121B25; --panel:#18232F; --ink:#E3EAF0; --muted:#93A3B3; --rule:#2D3B4A;
-  --site:#1B2733; --site-edge:#3A4A5B; --node:#22303E; --node-edge:#6C7D8E;
-  --isp1:#5EA8EA; --isp2:#E4B648; --lan:#8C9CAC; --oob:#E37CA8; --xatt:#8DC67B; --inet:#E3EAF0;
-  --sel:#8CC4F5; --dim:.16; --row:#1F2C39;
-}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
-button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
-
-.app{height:100vh;min-height:620px;display:grid;grid-template-rows:auto 1fr}
-.top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 22px;background:var(--panel);border-bottom:1px solid var(--rule)}
-.top h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-.01em}
-.top p{margin:1px 0 0;color:var(--muted);font-size:14px}
-.top .tools{margin-left:auto;display:flex;gap:10px;align-items:center}
-.top input[type=search]{width:290px;max-width:60vw;padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
-.btn{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer}
-.btn:hover{border-color:var(--muted)}
-
-.workspace{display:grid;grid-template-columns:320px 1fr;min-height:0}
-.side{background:var(--panel);border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
-.tabs{display:flex;border-bottom:1px solid var(--rule)}
-.tabs button{flex:1;padding:11px 8px;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-weight:500}
-.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
-.pane{flex:1;overflow:auto;padding:16px 18px 28px}
-.pane[hidden]{display:none}
-.pane h2{font-size:15px;font-weight:600;margin:18px 0 8px}
-.pane h2:first-child{margin-top:0}
-
-.chk{display:flex;align-items:center;gap:9px;padding:4px 0;cursor:pointer;font-size:14.5px}
-.chk input{accent-color:var(--ink);width:16px;height:16px;margin:0}
-.chk .note{margin-left:auto;color:var(--muted);font-size:13px}
-.chk.sub{padding-left:25px;font-size:14px}
-.sw{display:inline-block;width:28px;height:0;border-top:3px solid var(--c,#888);flex:none}
-.sw.dashed{border-top-style:dashed}
-.sw.dotted{border-top:4px dotted var(--c)}
-.sw.multi{border-top:0;height:4px;border-radius:2px;background:var(--grad)}
-.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.seg button{flex:1;padding:7px 6px;border:0;background:none;cursor:pointer;font-size:14px;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel);font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{border:1px solid var(--rule);background:var(--bg);border-radius:20px;padding:5px 11px;cursor:pointer;font-size:13.5px}
-.chips button:hover{border-color:var(--muted)}
-details.notes{margin-top:20px;font-size:13.5px;color:var(--muted)}
-details.notes summary{cursor:pointer;color:var(--ink);font-weight:500}
-details.notes ul{padding-left:18px;margin:8px 0 0}
-details.notes li{margin-bottom:6px}
-
-.stage{position:relative;min-width:0;min-height:0;overflow:hidden}
-#map{display:block;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-#map.grabbing{cursor:grabbing}
-.zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
-.zoom .btn{min-width:38px;background:var(--panel)}
-.hint{position:absolute;left:14px;bottom:16px;color:var(--muted);font-size:13px;pointer-events:none}
-
-/* SVG */
-#map text{font-family:var(--cond);fill:var(--ink)}
-.bg{fill:transparent}
-.site-box{fill:var(--site);stroke:var(--site-edge);stroke-width:1.2}
-#map .t-site{font-size:21px;font-weight:600}
-#map .t-name{font-size:16px;font-weight:600}
-#map .t-sub{font-size:13.5px;fill:var(--muted);font-weight:400}
-#map .t-port{font-size:12.5px;fill:var(--muted);font-weight:500}
-#map .t-pill{font-size:14px;font-weight:600}
-#map .t-pill6{font-size:12px;fill:var(--muted)}
-#map .t-inet{font-size:15px;font-weight:600;fill:var(--bg)}
-#map .t-note{font-size:12.5px;fill:var(--muted);font-style:italic}
-.body{fill:var(--node);stroke:var(--node-edge);stroke-width:1.3}
-.stack{fill:var(--node);stroke:var(--node-edge);stroke-width:1.1;opacity:.75}
-.isp .body{stroke-width:1.6}
-.inet-c{fill:var(--inet)}
-.segbar{rx:3}
-.seghit,.hit{fill:none;stroke:transparent;stroke-width:16}
-.seghit{fill:transparent;stroke:none}
-.lk{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.lk.lan{stroke-width:2.2}
-.lk.inet{stroke-width:2}
-.lk.oob{stroke-dasharray:9 6}
-.lk.xatt{stroke-dasharray:.5 6;stroke-width:3.6}
-.pill{fill:var(--panel);stroke-width:1.6}
-.pill-oob{fill:var(--panel);stroke:var(--oob);stroke-width:1.6;stroke-dasharray:6 4}
-.node,.link,.sublabel{cursor:pointer}
-.node,.link,.sublabel,.site,.xnote{transition:opacity .15s}
-.dim{opacity:var(--dim)}
-.hidden{display:none}
-.link.hl .lk{stroke-width:4.4}
-.link.sel .lk{stroke-width:5.4}
-.node.sel .body,.node.match .body{stroke:var(--sel);stroke-width:2.8}
-.node.sel .segbar{stroke:var(--sel);stroke-width:2.5}
-.node:focus-visible .body{stroke:var(--sel);stroke-width:3}
-.node:focus,.link:focus{outline:none}
-
-/* Details */
-.d-title{font-size:23px;font-weight:700;margin:0;letter-spacing:-.01em}
-.d-kind{color:var(--muted);margin:2px 0 14px}
-dl.props{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 6px}
-dl.props dt{color:var(--muted)}
-dl.props dd{margin:0;font-weight:500}
-table.ifs{width:100%;border-collapse:collapse;font-size:13.5px}
-table.ifs th{text-align:left;font-weight:600;color:var(--muted);padding:6px 6px 6px 0;border-bottom:1px solid var(--rule)}
-table.ifs td{padding:7px 6px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
-table.ifs tr[data-ref]{cursor:pointer}
-table.ifs tr[data-ref]:hover td{background:var(--row)}
-.v6{display:block;color:var(--muted);font-size:12.5px}
-.inf{font-style:italic;font-size:11.5px}
-.muted{color:var(--muted)}
-.empty{color:var(--muted);margin-top:0}
-.back{background:none;border:0;padding:0;color:var(--sel);cursor:pointer;margin-bottom:12px}
-
-/* Address plan */
-.plan{padding:26px 22px 48px}
-.plan h2{font-size:20px;margin:0 0 4px}
-.plan p{margin:0 0 14px;color:var(--muted)}
-.plan-wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
-.plan table{width:100%;border-collapse:collapse;min-width:760px;font-size:14px}
-.plan th{text-align:left;padding:10px 14px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--panel)}
-.plan td{padding:9px 14px;border-bottom:1px solid var(--rule)}
-.plan tr:last-child td{border-bottom:0}
-.plan tbody tr{cursor:pointer}
-.plan tbody tr:hover td,.plan tbody tr.on td{background:var(--row)}
-.plan .net{font-weight:600}
-.plan .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c);vertical-align:middle}
-
-@media (max-width:900px){
-  .app{height:auto}
-  .workspace{grid-template-columns:1fr}
-  .stage{height:68vh;order:-1;border-bottom:1px solid var(--rule)}
-  .side{border-right:0;max-height:none}
-  .top .tools{margin-left:0;width:100%}
-  .top input[type=search]{flex:1;max-width:none}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Connect to the TechPoint demo lab, find device and service logins, and access or recover a virtual machine.">
+  <title>DemoLab | TechPoint Environment</title>
+  <link rel="stylesheet" href="../../../guide-assets/demolab.css">
+  <script defer src="../../../guide-assets/live-map.js"></script>
+  <style>
+    figure { margin: 1rem 0; }
+    figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+    figcaption { margin-top: .35rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#guide">Skip to guide</a>
+  <header class="bar"><div class="bar-inner">
+    <span class="brand"><span class="mark" aria-hidden="true">D</span> DemoLab Guides</span>
+    <a href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/TechPoint_Environment.md">Markdown source</a>
+  </div></header>
+  <main class="manual" id="guide">
+    <nav class="rail" aria-label="Chapters">
+      <p class="label">In this guide</p>
+      <a href="#introduction"><span class="number">01</span> Lab topology</a>
+      <a href="#how-to-connect"><span class="number">02</span> Connect to the lab</a>
+      <a href="#credentials"><span class="number">03</span> Credentials &amp; services</a>
+      <a href="#how-to-access"><span class="number">04</span> Open a desktop</a>
+      <a href="#reset-or-revert-a-vm"><span class="number">05</span> Reset or revert a VM</a>
+    </nav>
+    <article>
+      <header>
+        <p class="label">TechPoint / Field manual</p>
+        <h1>TechPoint Environment</h1>
+        <p class="lead">Use the map to identify your lab machines. Then open the instructor's invitation to sign in to a Windows desktop and reach the gateways, routers and services from inside the lab.</p>
+      </header>
+      <section class="chapter map" id="introduction">
+        <p class="tag">Chapter 01 / Orientation</p><h2>Read the lab topology</h2>
+        <p>The diagram places HQ on the left and the branches on the right, with the ISP1 and ISP2 routers between them.</p>
+        <ul>
+          <li><strong>HQ:</strong> A domain controller, a Windows 10 client, a Linux client and four full Gaia gateways: two ElasticXL and two with VSNext enabled.</li>
+          <li><strong>Branch 1:</strong> A Windows 10 client, a Linux client and a full Gaia gateway in ElasticXL mode.</li>
+          <li><strong>Branch 2:</strong> An embedded Gaia gateway in a cluster.</li>
+        </ul>
+        <p>Search the map by name or address, then select a device to see its interfaces and available credentials under <strong>Details</strong>.</p>
+        <iframe data-live-map title="Interactive TechPoint lab topology and device details" src="https://checkpointsw-devsec.github.io/DemoLab-Guides/PlayBooks/Shared-Books/index.html" referrerpolicy="no-referrer"></iframe>
+        <div class="map-foot"><p data-map-status>Live map from GitHub Pages; internet connection required.</p><div class="links"><a href="https://checkpointsw-devsec.github.io/DemoLab-Guides/PlayBooks/Shared-Books/index.html" target="_blank" rel="noopener noreferrer">Open published map</a><a href="../index.html">Offline copy</a></div></div>
+        <details><summary>View the original topology diagram</summary>
+          <figure><img src="https://github.com/user-attachments/assets/00713b2e-c73f-4ab4-9876-8205d622c3c5" width="2193" height="1168" loading="lazy" alt="HQ, Branch 1 and Branch 2 connected through the two ISP routers"></figure>
+        </details>
+      </section>
+      <section class="chapter" id="how-to-connect">
+        <p class="tag">Chapter 02 / Connect</p><h2>Start your lab session</h2>
+        <ol>
+          <li>Open the web link in the instructor's invitation email.</li>
+          <li>Select <strong>VM List</strong>. Allow 5&ndash;10 minutes for the virtual machines to start.</li>
+          <li>Open the admin PC desktop tab. The web console also lets you chat with the instructor or share your desktop for help.</li>
+        </ol>
+        <figure><img src="https://github.com/user-attachments/assets/558e509c-7e12-4bbe-838e-ee2e102f601f" width="755" height="604" loading="lazy" alt="VM List in the lab web console"><figcaption>Use VM List to find the machines in your session.</figcaption></figure>
+      </section>
+      <section class="chapter" id="credentials">
+        <p class="tag">Chapter 03 / Look up</p><h2>Find credentials and lab services</h2>
+        <p>For Windows, use the <a href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/TechPoint_Environment.md#how-to-access">desktop sign-in details</a>. For HQ-Linux, RADIUS, GitLab and AWX, use the <a href="https://github.com/checkpointsw-devsec/DemoLab-Guides/blob/main/PlayBooks/Shared-Books/TechPoint_Environment.md#how-to-connect">service logins in the environment guide</a>. If your instructor issued different credentials, use those for your session.</p>
+        <h3>HQ-Linux</h3>
+        <p>Open these services from the lab admin PC, not from your own computer:</p>
+        <ul>
+          <li><a href="http://10.160.201.40/daloradius/login.php">HQ RADIUS administration</a></li>
+          <li><a href="https://gitlab.cp-demo.lab">GitLab</a> for code and playbooks</li>
+          <li><a href="https://gitlab.cp-demo.lab:8443">AWX</a> for automation jobs</li>
+          <li><strong>Squid proxy:</strong> port <code>3128</code>; configuration file <code>/etc/squid/squid.conf</code>.</li>
+        </ul>
+        <h3>Branch-Linux</h3>
+        <p>The <a href="http://10.160.201.60/daloradius/login.php">branch RADIUS service</a> and Squid proxy are enabled but are not used in the exercise. The branch proxy uses the same port and configuration path as HQ.</p>
+      </section>
+      <section class="chapter" id="how-to-access">
+        <p class="tag">Chapter 04 / Sign in</p><h2>Open a desktop and reach other devices</h2>
+        <p>Choose <strong>HQ-Win10</strong> or <strong>Branch-Win10</strong> for the site you want to work in.</p>
+        <figure><img src="https://github.com/user-attachments/assets/32fdaa1d-2bdb-492d-b2f5-194cbbe2fd24" width="1067" height="610" loading="lazy" alt="HQ-Win10 and Branch-Win10 desktop tabs"></figure>
+        <p>Send <strong>Ctrl+Alt+Del</strong> using the web console's control. Sign in with the <code>student</code> account and the <a href="#credentials">Windows lab credentials</a>. Select or add your preferred keyboard layout.</p>
+        <figure><img src="https://github.com/user-attachments/assets/a0191d16-0a67-4d91-a2d6-1490b06b2c95" width="795" height="719" loading="lazy" alt="Windows sign-in screen in the remote desktop"></figure>
+        <p>Open <strong>MobaXterm</strong> and choose the saved session for HQ, either branch or a router.</p>
+        <figure><img src="https://github.com/user-attachments/assets/ac02aad2-e9bf-4d50-9063-a14865b084cf" width="1062" height="713" loading="lazy" alt="MobaXterm session list for the lab devices"></figure>
+      </section>
+      <section class="chapter" id="reset-or-revert-a-vm">
+        <p class="tag">Chapter 05 / Recovery</p><h2>Reset or revert a VM</h2>
+        <p>Return to <strong>VM List</strong> and select the affected virtual machine. Check its name and site before choosing the reset or revert action.</p>
+        <p class="note"><strong>Before reverting:</strong> Confirm the snapshot with the instructor. Reverting discards changes made since that snapshot.</p>
+        <figure><img src="https://github.com/user-attachments/assets/de697f17-87ae-42bf-8e3a-d5a41ca1355d" width="755" height="604" loading="lazy" alt="VM selection for recovery in the lab console"></figure>
+      </section>
+    </article>
+  </main>
+  <footer>DemoLab / TechPoint Environment <a href="#guide">Back to start</a></footer>
+</body>
+</html>
