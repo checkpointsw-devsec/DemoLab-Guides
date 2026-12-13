@@ -220,7 +220,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
 
     # ------------------------------------------------------------------
     # ISP Host objects (prepared on Mgmt Server)
@@ -243,7 +244,8 @@
             subnet4: 10.160.41.254
             mask_length4: 32
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
 
     - name: Create ISP2 host with multiple interfaces
       check_point.mgmt.cp_mgmt_host:
@@ -263,7 +265,8 @@
             subnet4: 10.160.42.254
             mask_length4: 32
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
 
     # ------------------------------------------------------------------
     # Host objects
@@ -279,7 +282,9 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
+      register: ipv4_host_writes
       loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
         loop_var: hostobj
@@ -295,7 +300,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
       loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
         loop_var: hostobj
@@ -313,7 +319,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
         loop_var: netobj
@@ -327,7 +334,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
         loop_var: netobj
@@ -344,7 +352,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-      notify: Publish object changes
+        auto_publish_session: true
+        wait_for_task: true
 
     - name: Create DNS domain paolo — {{ n.testDomain_object1 }}
       check_point.mgmt.cp_mgmt_dns_domain:
@@ -353,28 +362,32 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-      notify: Publish object changes
-
-    - name: Finish publishing before checking visibility
-      ansible.builtin.meta: flush_handlers
+        auto_publish_session: true
+        wait_for_task: true
 
     - name: Open a fresh management connection for the visibility check
       ansible.builtin.meta: reset_connection
 
-    - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
-      check_point.mgmt.cp_mgmt_host_facts:
-        name: "{{ n['host_gw_back_int-v4'] }}"
-        details_level: standard
-      changed_when: false
+    - name: Check published management host
       when: not ansible_check_mode
-
-  handlers:
-    - name: Publish object changes
-      check_point.mgmt.cp_mgmt_publish:
-        wait_for_task: true
-      register: object_publish
-      when: not ansible_check_mode
-      failed_when: >-
-        object_publish is failed or
-        (object_publish.publish.tasks | default([]) | length == 0) or
-        (object_publish.publish.tasks | map(attribute='status') | reject('equalto', 'succeeded') | list | length > 0)
+      block:
+        - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
+          check_point.mgmt.cp_mgmt_host_facts:
+            name: "{{ n['host_gw_back_int-v4'] }}"
+            details_level: standard
+          changed_when: false
+      rescue:
+        - name: Report the writer session for the missing management host
+          vars:
+            host_write: "{{ ipv4_host_writes.results | selectattr('hostobj.name', 'equalto', n['host_gw_back_int-v4']) | first }}"
+            written_host: "{{ host_write.get('add-host') or host_write.get('set-host') or {} }}"
+          ansible.builtin.fail:
+            msg:
+              lookup_error: "{{ ansible_failed_result.msg }}"
+              requested_host: "{{ n['host_gw_back_int-v4'] }}"
+              management_server: "{{ ansible_host | default(inventory_hostname) }}"
+              management_domain: "{{ ansible_checkpoint_domain }}"
+              writer_session_uid: "{{ host_write.checkpoint_session_uid | default('unavailable') }}"
+              returned_name: "{{ written_host.name | default('unavailable') }}"
+              returned_domain: "{{ written_host.domain.name | default('unavailable') }}"
+              object_uid: "{{ written_host.uid | default('unavailable') }}"
