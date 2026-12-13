@@ -355,6 +355,19 @@
         state: present
       notify: Publish object changes
 
+    - name: Finish publishing before checking visibility
+      ansible.builtin.meta: flush_handlers
+
+    - name: Open a fresh management connection for the visibility check
+      ansible.builtin.meta: reset_connection
+
+    - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
+      check_point.mgmt.cp_mgmt_host_facts:
+        name: "{{ n['host_gw_back_int-v4'] }}"
+        details_level: standard
+      changed_when: false
+      when: not ansible_check_mode
+
   handlers:
     - name: Publish object changes
       check_point.mgmt.cp_mgmt_publish:
