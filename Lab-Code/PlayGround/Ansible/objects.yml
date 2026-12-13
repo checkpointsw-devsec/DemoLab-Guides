@@ -319,7 +319,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
@@ -334,7 +334,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
