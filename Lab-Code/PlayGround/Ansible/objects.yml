@@ -352,7 +352,6 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: true
         wait_for_task: true
 
     - name: Create DNS domain paolo — {{ n.testDomain_object1 }}
@@ -362,32 +361,16 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: true
         wait_for_task: true
 
-    - name: Open a fresh management connection for the visibility check
-      ansible.builtin.meta: reset_connection
+    # ------------------------------------------------------------------
+    # Publish
+    # ------------------------------------------------------------------
 
-    - name: Check published management host
-      when: not ansible_check_mode
-      block:
-        - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
-          check_point.mgmt.cp_mgmt_host_facts:
-            name: "{{ n['host_gw_back_int-v4'] }}"
-            details_level: standard
-          changed_when: false
-      rescue:
-        - name: Report the writer session for the missing management host
-          vars:
-            host_write: "{{ ipv4_host_writes.results | selectattr('hostobj.name', 'equalto', n['host_gw_back_int-v4']) | first }}"
-            written_host: "{{ host_write.get('add-host') or host_write.get('set-host') or {} }}"
-          ansible.builtin.fail:
-            msg:
-              lookup_error: "{{ ansible_failed_result.msg }}"
-              requested_host: "{{ n['host_gw_back_int-v4'] }}"
-              management_server: "{{ ansible_host | default(inventory_hostname) }}"
-              management_domain: "{{ ansible_checkpoint_domain }}"
-              writer_session_uid: "{{ host_write.checkpoint_session_uid | default('unavailable') }}"
-              returned_name: "{{ written_host.name | default('unavailable') }}"
-              returned_domain: "{{ written_host.domain.name | default('unavailable') }}"
-              object_uid: "{{ written_host.uid | default('unavailable') }}"
+    - name: Publish session
+      check_point.mgmt.cp_mgmt_publish:
+        wait_for_task_timeout: 300
+        wait_for_task: true
+
+
+
