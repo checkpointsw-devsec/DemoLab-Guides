@@ -373,5 +373,5 @@
 
     - name: adding a pause before next action can take over
       ansible.builtin.wait_for:
-        timeout: 30
+        timeout: 60
       deligate_to: localhost
