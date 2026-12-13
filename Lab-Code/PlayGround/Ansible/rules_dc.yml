@@ -24,35 +24,6 @@
 
   tasks:
 
-
-    # ------------------------------------------------------------------
-    # Access Layer for DC Policy Package
-    # ------------------------------------------------------------------
-    - name: Create policy package — {{ dc_policy_package_name }}
-      check_point.mgmt.cp_mgmt_package:
-        name: "{{ dc_policy_package_name }}"
-        access: true
-        threat_prevention: true
-        color: "{{ n.dc_package_color }}"
-        comments: "{{ n.package_comments }}"
-        installation_targets:
-          - "{{ n.gateway_datacenter }}"
-        ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: false
-        state: present
-
-    - name: add appctl and URL filtering to access layer — {{ n.layer_dc_policy_network }}
-      check_point.mgmt.cp_mgmt_access_layer:
-        name: "{{ n.layer_dc_policy_network }}"
-        applications_and_url_filtering: true
-        ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: false
-        state: present
-
-    # ------------------------------------------------------------------
-    # Policy Package
-    # ------------------------------------------------------------------
-
     - name: Create policy package — {{ dc_policy_package_name }}
       check_point.mgmt.cp_mgmt_package:
         name: "{{ dc_policy_package_name }}"
@@ -63,6 +34,14 @@
         installation_targets:
           - "{{ n.gateway_datacenter }}"
           - "{{ n.gateway2_datacenter }}"
+        ignore_warnings: "{{ ignore_warnings }}"
+        ignore_errors: false
+        state: present
+
+    - name: add appctl and URL filtering to access layer — {{ n.layer_dc_policy_network }}
+      check_point.mgmt.cp_mgmt_access_layer:
+        name: "{{ n.layer_dc_policy_network }}"
+        applications_and_url_filtering: true
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
@@ -437,6 +416,29 @@
     # Publish
     # ------------------------------------------------------------------
 
-    - name: Publish session
-      check_point.mgmt.cp_mgmt_publish:
-        wait_for_task: true
+    - name: Publish DC policy changes
+      block:
+        - name: Publish session
+          check_point.mgmt.cp_mgmt_publish:
+            wait_for_task: true
+          register: dc_publish
+      rescue:
+        - name: Read the failed publish task from management
+          vars:
+            task_ids: >-
+              {{ dc_publish.msg | default('') |
+                 regex_findall('(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}') }}
+          check_point.mgmt.cp_mgmt_task_facts:
+            task_id: "{{ task_ids[:1] }}"
+            details_level: full
+          when: task_ids | length > 0
+          register: dc_publish_details
+          failed_when: false
+
+        - name: Report the DC publish failure to AWX
+          ansible.builtin.fail:
+            msg:
+              publish_error: "{{ dc_publish.msg | default('DC publish failed') }}"
+              management_details: >-
+                {{ dc_publish_details.ansible_facts.task | default(dc_publish_details.task) |
+                   default(dc_publish_details.msg | default('No task details returned')) }}

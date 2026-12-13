@@ -220,7 +220,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: yes
+      notify: Publish object changes
 
     # ------------------------------------------------------------------
     # ISP Host objects (prepared on Mgmt Server)
@@ -243,7 +243,7 @@
             subnet4: 10.160.41.254
             mask_length4: 32
         state: present
-        auto_publish_session: yes
+      notify: Publish object changes
 
     - name: Create ISP2 host with multiple interfaces
       check_point.mgmt.cp_mgmt_host:
@@ -263,7 +263,7 @@
             subnet4: 10.160.42.254
             mask_length4: 32
         state: present
-        auto_publish_session: yes
+      notify: Publish object changes
 
     # ------------------------------------------------------------------
     # Host objects
@@ -279,12 +279,11 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: yes
-      loop: "{{ checkpoint_host_objects }}"
+      notify: Publish object changes
+      loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
         loop_var: hostobj
         label: "{{ hostobj.name }}"
-      when: hostobj.ip_version == 4
 
     - name: Create IPv6 host objects
       check_point.mgmt.cp_mgmt_host:
@@ -296,12 +295,11 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: yes
-      loop: "{{ checkpoint_host_objects }}"
+      notify: Publish object changes
+      loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
         loop_var: hostobj
         label: "{{ hostobj.name }}"
-      when: hostobj.ip_version == 6
      
     # ------------------------------------------------------------------
     # Network objects
@@ -315,12 +313,11 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: yes
-      loop: "{{ checkpoint_network_objects }}"
+      notify: Publish object changes
+      loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
         loop_var: netobj
         label: "{{ netobj.name }}"
-      when: netobj.ip_version == 4
 
     - name: Create IPv6 network objects
       check_point.mgmt.cp_mgmt_network:
@@ -330,12 +327,11 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: yes
-      loop: "{{ checkpoint_network_objects }}"
+      notify: Publish object changes
+      loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
         loop_var: netobj
         label: "{{ netobj.name }}"
-      when: netobj.ip_version == 6
 
     # ------------------------------------------------------------------
     # DNS domain objects
@@ -348,7 +344,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: yes
+      notify: Publish object changes
 
     - name: Create DNS domain paolo — {{ n.testDomain_object1 }}
       check_point.mgmt.cp_mgmt_dns_domain:
@@ -357,20 +353,15 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
-        auto_publish_session: yes
+      notify: Publish object changes
 
-    # ------------------------------------------------------------------
-    # Publish
-    # ------------------------------------------------------------------
-
-    - name: Publish session
+  handlers:
+    - name: Publish object changes
       check_point.mgmt.cp_mgmt_publish:
         wait_for_task: true
-        
-    # ------------------------------------------------------------------
-    # Publish
-    # ------------------------------------------------------------------
-
-    - name: Publish session
-      check_point.mgmt.cp_mgmt_publish:
-        wait_for_task: true
+      register: object_publish
+      when: not ansible_check_mode
+      failed_when: >-
+        object_publish is failed or
+        (object_publish.publish.tasks | default([]) | length == 0) or
+        (object_publish.publish.tasks | map(attribute='status') | reject('equalto', 'succeeded') | list | length > 0)
