@@ -15,7 +15,7 @@ let BROWSE_ROOT = '';
 let doc = null;          // the document model
 let cdoc = null;         // canvas document (iframe)
 let sel = null;          // selected block uid
-let srcPath = '';        // last loaded / exported HTML path
+let srcPath = '';        // last opened guide or exported HTML path
 let mdName = '';
 let dragInfo = null;     // {add: paletteKey} | {move: uid}
 let pendingFocus = null; // {u, f}
@@ -1167,12 +1167,12 @@ function makeBrowser(box, onFile, onDir) {
 }
 
 const joinPath = (dir, name) => dir.replace(/[\\/]+$/, '') + (dir.includes('\\') ? '\\' : '/') + name;
-const dirOf = p => p.replace(/[\\/][^\\/]*$/, '');
+const dirOf = p => p.replace(/([^\\/]*)([\\/])[^\\/]*$/, (match, parent, slash) =>
+  !parent || /^[A-Za-z]:$/.test(parent) ? parent + slash : parent);
 
 function setupDialogs() {
   const dOpen = $('#dlg-open');
-  const openBrowser = makeBrowser($('#open-browser'), (path, name, dbl) => {
-    if (!/\.html?$/i.test(name)) return;
+  const openBrowser = makeBrowser($('#open-browser'), (path, _name, dbl) => {
     $('#open-path').value = path;
     if (dbl) loadPage(path);
   }, () => {});
@@ -1194,8 +1194,9 @@ function setupDialogs() {
     if (!cur || dirOf(cur) !== dir) $('#exp-path').value = joinPath(dir, 'index.html');
   });
   $('#btn-export').onclick = () => {
-    $('#exp-path').value = srcPath;
-    $('#exp-md').value = mdName || (MC.slug(doc.title) || 'index') + '.md';
+    const fromMarkdown = /\.md$/i.test(srcPath);
+    $('#exp-path').value = fromMarkdown ? joinPath(dirOf(srcPath), 'index.html') : srcPath;
+    $('#exp-md').value = fromMarkdown ? '' : mdName || (MC.slug(doc.title) || 'index') + '.md';
     expBrowser.go(srcPath ? dirOf(srcPath) : BROWSE_ROOT);
     dExp.showModal();
   };

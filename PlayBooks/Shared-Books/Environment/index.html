@@ -52,7 +52,7 @@
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font)}
-a{color:var(--accent)}
+a{color:var(--accent);overflow-wrap:anywhere}
 a:hover{text-decoration-thickness:2px}
 :target,[id]{scroll-margin-top:16px}
 
@@ -302,7 +302,7 @@ hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
           <p>following additional services are available on HQ-Linux VM:</p>
           <p>The embedded URL are available inside the Demp Environment</p>
           <ul>
-            <li><a href="http://10.160.201.40/daloradius/login.php" target="_blank" rel="noopener noreferrer">HQ RADIUS administration</a></li>
+            <li><a href="http://10.160.201.40/daloradius/login.php" target="_blank" rel="noopener noreferrer">RADIUS</a> for authentication Tests and POV</li>
             <li><a href="https://gitlab.cp-demo.lab" target="_blank" rel="noopener noreferrer">GitLab</a> for code and playbooks</li>
             <li><a href="https://gitlab.cp-demo.lab:8443" target="_blank" rel="noopener noreferrer">AWX</a> for automation jobs</li>
             <li><strong>Squid proxy:</strong> port <code>3128</code>; configuration file <code>/etc/squid/squid.conf</code>.</li>

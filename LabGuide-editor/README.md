@@ -12,7 +12,7 @@ python server.py
 Python 3.9+ only, no packages to install. The browser opens `http://127.0.0.1:8765/?token=...`.
 The token changes on every start; use the URL printed in the console. Stop with Ctrl+C.
 
-The editor starts with the **Open** dialog. Browse to any `.html` guide (use `..` above a drive root, for example `C:\`, to switch drives) or cancel to keep editing your last draft. If the Field Manual files (`demolab-manual.html`, `guide-assets/`) are not in the repository, **New manual** starts a blank guide in the standard layout.
+The editor starts with the **Open** dialog. Browse to an HTML guide or a Markdown (`.md`) file, or cancel to keep editing your last draft. Use `..` above a drive root to switch drives. If the Field Manual files (`demolab-manual.html`, `guide-assets/`) are missing, the editor uses the standard guide template.
 
 ## Use
 
@@ -39,6 +39,7 @@ The editor starts with the **Open** dialog. Browse to any `.html` guide (use `..
 - **Open...**: load an existing `index.html` (for example `SD-WAN/index.html`) to edit it. Pictures the page keeps
   outside its `images` folder (for example `pics/a.png`) or with spaces in the name are taken over and get a clean
   name, so they end up in `images` on export too.
+- **Open Markdown** converts a `.md` guide into an editable, templated page. Use **Preview** to see the HTML, then **Export** to save it. The suggested destination is `index.html` beside the source. The Markdown output field starts empty so exporting preserves your original Markdown.
 - **Export...**: choose the HTML file or folder and the Markdown file name. Export to the same path to overwrite
   (you are asked first), or to another folder for a copy. Example: export to `C:\temp\myfolder\` writes
   `C:\temp\myfolder\index.html` and the Markdown file, and every picture the page uses (also the full-size

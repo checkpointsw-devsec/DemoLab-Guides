@@ -23,6 +23,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import mc_parser
+import md_parser
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -331,13 +332,18 @@ class Handler(BaseHTTPRequestHandler):
         p = resolve_path(data.get("path"))
         if p.is_dir():
             p = p / "index.html"
-        if p.suffix.lower() not in (".html", ".htm") or not p.is_file():
-            raise ValueError(f"No HTML file at {p}")
-        model = mc_parser.parse_page(p.read_text(encoding="utf-8"))
+        suffix = p.suffix.lower()
+        if suffix not in (".html", ".htm", ".md") or not p.is_file():
+            raise ValueError(f"No HTML or Markdown file at {p}")
+        source = p.read_text(encoding="utf-8-sig")
+        if suffix == ".md":
+            model = md_parser.parse_markdown(source, p.stem, manual=bool(field_manual()))
+        else:
+            model = mc_parser.parse_page(source)
         with State.lock:
             State.source_dir = p.parent
         adopt_images(model, p.parent)
-        md = sorted(c.name for c in p.parent.glob("*.md"))
+        md = sorted(c.name for c in p.parent.iterdir() if c.suffix.lower() == ".md" and c.is_file())
         self.json(HTTPStatus.OK, {"path": str(p), "model": model, "mdFiles": md})
 
     def api_upload(self):

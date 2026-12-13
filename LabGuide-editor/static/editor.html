@@ -147,10 +147,10 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 
 <dialog id="dlg-open">
   <form method="dialog" class="dlg" id="form-open">
-    <h2>Open an existing page</h2>
+    <h2>Open a guide</h2>
     <div class="row"><input type="text" id="open-path" placeholder="C:\path\to\folder\index.html" aria-label="Path"><button type="button" id="open-go">Go</button></div>
     <div class="browser" id="open-browser"></div>
-    <p class="note">Pick an <code>.html</code> file. Its <code>images</code> folder is used for the pictures in the page.</p>
+    <p class="note">Choose an HTML guide or a Markdown (<code>.md</code>) file. Markdown opens as an editable page using the guide template.</p>
     <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="open-load">Load</button></div>
   </form>
 </dialog>

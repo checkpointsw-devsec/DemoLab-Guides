@@ -172,12 +172,21 @@ def parse_table(table):
 def parse_figure(el):
     img = el.find_all("img")
     img = img[0] if img else None
+    src = img.attrs.get("src", "") if img else ""
+    link = False
+    parent = img.parent if img else None
+    while parent is not None and parent is not el:
+        if parent.tag == "a":
+            href = parent.attrs.get("href")
+            link = href if href and href != src else True
+            break
+        parent = parent.parent
     cap = el.find("figcaption")
     return {
         "type": "figure",
-        "src": img.attrs.get("src", "") if img else "",
+        "src": src,
         "alt": img.attrs.get("alt", "") if img else "",
-        "link": bool(el.find_all("a")),
+        "link": link,
         "caption": inline(cap.children) if cap else "",
     }
 

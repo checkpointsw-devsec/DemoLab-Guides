@@ -176,6 +176,17 @@ function renderTable(b, ctx, ind) {
   return `${ind}<div class="table-wrap"${U(ctx, b)}><table>\n${head}${ind}  <tbody>\n${rows}\n${ind}  </tbody>\n${ind}</table></div>`;
 }
 
+function figureHref(b) {
+  if (b.link === false) return '';
+  for (const candidate of [b.link, b.src]) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    const url = candidate.trim();
+    const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(url);
+    if (!/[\x00-\x1f\x7f]/.test(url) && (!scheme || /^(https?|mailto|ftp):$/i.test(scheme[0]))) return url;
+  }
+  return '';
+}
+
 function renderFigure(b, ctx, ind) {
   const cap = b.caption || ctx.edit ? `<figcaption${F(ctx, b, 'caption', 'Caption (optional)')}>${inl(b.caption)}</figcaption>` : '';
   if (ctx.edit) {
@@ -184,7 +195,8 @@ function renderFigure(b, ctx, ind) {
   }
   if (!b.src) return '';
   const img = `<img src="${attr(b.src)}" alt="${attr(b.alt)}" loading="lazy">`;
-  return `${ind}<figure>${b.link !== false ? `<a href="${attr(b.src)}" target="_blank">${img}</a>` : img}${cap}</figure>`;
+  const href = figureHref(b);
+  return `${ind}<figure>${href ? `<a href="${attr(href)}" target="_blank">${img}</a>` : img}${cap}</figure>`;
 }
 
 function renderBlock(b, ctx, ind) {
@@ -496,7 +508,11 @@ function mdBlock(b, level) {
     case 'figure': {
       if (!b.src) return '';
       const cap = b.caption ? `\n\n*${inlineMd(b.caption)}*` : '';
-      return `<div align="center">\n\n![${String(b.alt || '').replace(/[\[\]]/g, '')}](${b.src})${cap}\n\n</div>`;
+      const img = `![${String(b.alt || '').replace(/[\[\]]/g, '')}](${b.src})`;
+      const href = figureHref(b);
+      const dest = href && /[\s()]/.test(href) ? '<' + href.replace(/>/g, '%3E') + '>' : href;
+      const linked = href && href !== b.src ? `[${img}](${dest})` : img;
+      return `<div align="center">\n\n${linked}${cap}\n\n</div>`;
     }
     case 'topology':
       return `[${String(b.title || 'Lab network topology').replace(/[[\]]/g, '')}](${MAP_URL})`;
