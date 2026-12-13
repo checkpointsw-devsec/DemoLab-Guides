@@ -319,7 +319,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: false
+        auto_publish_session: true
         wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 4) | list }}"
       loop_control:
@@ -334,7 +334,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: false
+        auto_publish_session: true
         wait_for_task: true
       loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 6) | list }}"
       loop_control:
@@ -352,6 +352,7 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
+        auto_publish_session: true
         wait_for_task: true
 
     - name: Create DNS domain paolo — {{ n.testDomain_object1 }}
@@ -361,16 +362,16 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
         state: present
+        auto_publish_session: true
         wait_for_task: true
 
     # ------------------------------------------------------------------
     # Publish
     # ------------------------------------------------------------------
 
-    - name: Publish session
-      check_point.mgmt.cp_mgmt_publish:
-        wait_for_task: true
+#    - name: Publish session
+#      check_point.mgmt.cp_mgmt_publish:
+#        wait_for_task: true
+        
 
-    - name: adding a pause before next action can take over
-      ansible.builtin.wait_for:
-        timeout: 60
+
