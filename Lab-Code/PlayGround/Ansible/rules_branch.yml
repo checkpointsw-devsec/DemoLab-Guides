@@ -76,6 +76,12 @@
         ignore_errors: false
         state: present
 
+    - name: Configure dedicated outbound HTTPS inspection for {{ branch_policy_package_name }}
+      ansible.builtin.import_tasks: tasks/package_https.yml
+      vars:
+        policy_package: "{{ branch_policy_package_name }}"
+        outbound_https_layer: "{{ branch_https_package }}"
+
     # ------------------------------------------------------------------
     # add sections first
     # ------------------------------------------------------------------
