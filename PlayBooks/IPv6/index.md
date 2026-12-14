@@ -39,7 +39,7 @@ For more information please use: [EMEA SE pulse #208 back to basics IPv6 Part 1 
 
 <div align="center">
 
-![Scope of IPv6 addresses](./images/scope.png)
+![scope](./images/scope.png)
 
 </div>
 
