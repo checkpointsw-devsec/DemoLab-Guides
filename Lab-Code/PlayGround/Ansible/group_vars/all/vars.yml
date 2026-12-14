@@ -62,6 +62,9 @@ resource_name_map:
   host_Branch2_win10-v6:       "Branch2-win10-ipv6"
   host_Branch2_win10_ipv6:     "a172:40:1::70"
 
+  host_branch1_v4_AI:           "AI Server"
+  host_branch1_ipv4_AI:         "172.30.2.10"
+
   # ── Generated Networks ───────────────────────────────────────────────
   net_ISP1_DC1_v4:              "net_10.160.11.0_24"
   net_ISP1_DC1_ipv4:            "10.160.11.0"
