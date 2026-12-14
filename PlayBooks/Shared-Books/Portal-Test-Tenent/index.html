@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal-Test-Tenent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif;
+  --cond:"Barlow Semi Condensed","Arial Narrow","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --bg:#E7ECF0; --panel:#FFFFFF; --side:#F8FAFB; --row:#EDF2F6; --rule:#C9D3DC;
+  --ink:#16263A; --muted:#5B6979; --accent:#0B4F8A; --accent-soft:#DCE9F5;
+  --code-bg:#16263A; --code-ink:#E3EAF0; --kbd-bg:#EDF2F6;
+  --note:#0B4F8A; --note-bg:#E6F0F9;
+  --ok:#2F7A3A;   --ok-bg:#E8F4EA;
+  --warn:#A3361F; --warn-bg:#FBEAE6;
+  --tip:#6B4AA0;  --tip-bg:#F0EBF8;
+  --done:#2F7A3A;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121B25; --panel:#18232F; --side:#151F2A; --row:#1F2C39; --rule:#2D3B4A;
+    --ink:#E3EAF0; --muted:#93A3B3; --accent:#8CC4F5; --accent-soft:#1D3247;
+    --code-bg:#0D141C; --code-ink:#E3EAF0; --kbd-bg:#22303E;
+    --note:#8CC4F5; --note-bg:#17293A;
+    --ok:#8DC67B;   --ok-bg:#1A2C20;
+    --warn:#F0A08C; --warn-bg:#33201B;
+    --tip:#C4A9EE;  --tip-bg:#251F35;
+    --done:#8DC67B;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121B25; --panel:#18232F; --side:#151F2A; --row:#1F2C39; --rule:#2D3B4A;
+  --ink:#E3EAF0; --muted:#93A3B3; --accent:#8CC4F5; --accent-soft:#1D3247;
+  --code-bg:#0D141C; --code-ink:#E3EAF0; --kbd-bg:#22303E;
+  --note:#8CC4F5; --note-bg:#17293A;
+  --ok:#8DC67B;   --ok-bg:#1A2C20;
+  --warn:#F0A08C; --warn-bg:#33201B;
+  --tip:#C4A9EE;  --tip-bg:#251F35;
+  --done:#8DC67B;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font)}
+a{color:var(--accent);overflow-wrap:anywhere}
+a:hover{text-decoration-thickness:2px}
+:target,[id]{scroll-margin-top:16px}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);
+  border-right:1px solid var(--rule);padding:20px 16px 32px}
+main{padding:32px 40px 80px;max-width:960px;width:100%}
+
+/* ---------- sidebar ---------- */
+.brand{font:700 13px/1.3 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.side-title{font:700 20px/1.25 var(--cond);margin:0 0 16px}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc > ol > li{margin:2px 0}
+.toc a{display:flex;gap:8px;align-items:baseline;text-decoration:none;color:var(--ink);
+  padding:5px 8px;border-radius:6px;font-weight:500;line-height:1.35}
+.toc a:hover{background:var(--row)}
+.toc a .num{font:600 13px var(--cond);color:var(--muted);min-width:2.4em}
+.toc a .num:empty{display:none}
+.toc ol ol{margin:0 0 4px 2.9em}
+.toc ol ol a{font-weight:400;font-size:14px;padding:3px 8px;color:var(--muted)}
+.toc ol ol a:hover{color:var(--ink)}
+.toc .group{font:700 12px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 8px 6px}
+.toc a::after{content:"";margin-left:auto}
+
+/* collapsible menu entries: the link jumps, the arrow folds */
+.toc details > summary{display:flex;align-items:center;list-style:none;cursor:pointer;border-radius:6px}
+.toc details > summary::-webkit-details-marker{display:none}
+.toc details > summary > a{flex:1;min-width:0}
+.tchev{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:6px}
+.tchev::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(-45deg);transition:transform .15s}
+.toc details[open] > summary .tchev::before{transform:rotate(45deg)}
+.toc summary:hover .tchev{background:var(--row)}
+.toc details[open] > summary .tchev::before{border-color:var(--accent)}
+
+/* hide / show the whole menu (checkbox toggle, no JavaScript) */
+.nav-toggle{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.nav-btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
+  font:600 13px/1 var(--cond);letter-spacing:.04em;color:var(--muted);border:1px solid var(--rule);
+  border-radius:999px;padding:6px 12px;background:var(--panel)}
+.nav-btn:hover{color:var(--ink);background:var(--row)}
+.hide-btn{float:right;margin:-2px 0 0 8px}
+.show-btn{display:none;position:fixed;top:12px;left:12px;z-index:10;color:var(--panel);background:var(--accent);
+  border-color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25);padding:9px 14px;font-size:14px}
+.show-btn:hover{color:var(--panel);background:var(--accent);filter:brightness(1.1)}
+.nav-toggle:focus-visible ~ .layout .hide-btn,
+.nav-toggle:focus-visible ~ .show-btn{outline:2px solid var(--accent);outline-offset:2px}
+body:has(#nav-hide:checked) .sidebar{display:none}
+body:has(#nav-hide:checked) .layout{display:block}
+body:has(#nav-hide:checked) main{margin:0 auto;padding-top:64px}
+body:has(#nav-hide:checked) .show-btn{display:inline-flex}
+body:has(#nav-hide:checked) .to-top{display:none}
+
+.quick{margin-top:20px;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+.quick > summary{padding:8px 12px;font-weight:600;cursor:pointer}
+.quick table{font-size:13px;margin:0}
+.quick td,.quick th{padding:4px 10px}
+.quick .wrap{padding:0 4px 8px}
+
+/* done marks in sidebar (pure CSS via :has) */
+
+/* ---------- header ---------- */
+.hero{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:28px 32px;margin-bottom:24px}
+.hero h1{font:700 34px/1.15 var(--cond);margin:0 0 12px}
+.hero .lead{font-size:18px;color:var(--muted);margin:0 0 8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:20px 0 0}
+.fact{background:var(--row);border-radius:8px;padding:10px 14px}
+.fact b{display:block;font:600 12px/1.3 var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- parts ---------- */
+.part{background:var(--panel);border:1px solid var(--rule);border-radius:12px;margin:0 0 20px}
+.part > details > summary,.sub > summary,.extra > summary{cursor:pointer;list-style:none}
+.part > details > summary::-webkit-details-marker,.sub > summary::-webkit-details-marker,.extra > summary::-webkit-details-marker{display:none}
+.part > details > summary{display:flex;align-items:center;gap:12px;padding:18px 24px;border-radius:12px}
+.part > details[open] > summary{border-bottom:1px solid var(--rule);border-radius:12px 12px 0 0}
+.part > details > summary:hover{background:var(--row)}
+.part h2{font:700 24px/1.2 var(--cond);margin:0;flex:1}
+.part h2 .num{color:var(--accent);margin-right:6px}
+.chev{width:12px;height:12px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(-45deg);transition:transform .15s}
+details[open] > summary > .chev{transform:rotate(45deg)}
+.time{font:600 13px var(--cond);color:var(--muted);background:var(--row);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.body{padding:8px 24px 24px}
+.part:has(.done-box input:checked) > details > summary h2{color:var(--muted)}
+.part:has(.done-box input:checked) > details > summary .time::before{content:"\2713  ";color:var(--done)}
+
+.sub{border:1px solid var(--rule);border-radius:10px;margin:16px 0;background:var(--panel)}
+.sub > summary{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px}
+.sub[open] > summary{border-bottom:1px solid var(--rule);border-radius:10px 10px 0 0;background:var(--row)}
+.sub > summary:hover{background:var(--row)}
+.sub h3{font:600 19px/1.3 var(--cond);margin:0}
+.sub > .inner{padding:4px 18px 16px}
+
+.extra{border:1px dashed var(--rule);border-radius:10px;margin:16px 0}
+.extra > summary{display:flex;align-items:center;gap:10px;padding:10px 16px;font-weight:600}
+.extra > summary .tag{font:700 11px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;
+  background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:4px 6px}
+.extra > .inner{padding:0 18px 14px}
+.extra h3{font:600 19px/1.3 var(--cond);margin:12px 0 4px}
+
+h4{font:600 17px/1.3 var(--cond);margin:20px 0 6px}
+p{margin:10px 0}
+ul,ol{padding-left:1.4em;margin:10px 0}
+li{margin:4px 0}
+ol.steps{counter-reset:step;list-style:none;padding-left:0}
+ol.steps > li{counter-increment:step;position:relative;padding-left:2.2em;margin:12px 0}
+ol.steps > li::before{content:counter(step);position:absolute;left:0;top:1px;width:1.6em;height:1.6em;border-radius:50%;
+  background:var(--accent);color:var(--panel);font:700 13px/1.6em var(--cond);text-align:center}
+
+/* ---------- content elements ---------- */
+/* font switch for selected words (editor "Font" menu) */
+.f-body{font-family:var(--font)} .f-cond{font-family:var(--cond)} .f-mono{font-family:var(--mono);font-size:.94em}
+code{font:0.9em var(--mono);background:var(--kbd-bg);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 16px;overflow-x:auto;margin:12px 0;position:relative}
+pre code{background:none;padding:0;color:inherit;font-size:14px;line-height:1.55;overflow-wrap:normal}
+pre[data-lang]::before{content:attr(data-lang);position:absolute;top:6px;right:10px;font:600 11px var(--cond);
+  letter-spacing:.06em;text-transform:uppercase;color:#93A3B3}
+
+.table-wrap{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 14px var(--cond);letter-spacing:.03em;color:var(--muted);background:var(--row)}
+tbody tr:hover{background:var(--row)}
+
+figure{margin:16px 0;text-align:center}
+figure a{display:inline-block;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--row)}
+figure img{display:block;max-width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+
+.callout{border-left:4px solid var(--note);background:var(--note-bg);border-radius:0 8px 8px 0;padding:10px 16px;margin:14px 0}
+.callout > :first-child{margin-top:0}.callout > :last-child{margin-bottom:0}
+.callout .label{display:block;font:700 12px/1.4 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--note);margin-bottom:2px}
+.callout.result{border-color:var(--ok);background:var(--ok-bg)}  .callout.result .label{color:var(--ok)}
+.callout.warn{border-color:var(--warn);background:var(--warn-bg)} .callout.warn .label{color:var(--warn)}
+.callout.tip{border-color:var(--tip);background:var(--tip-bg)}   .callout.tip .label{color:var(--tip)}
+
+.questions{border:1px solid var(--rule);border-radius:8px;padding:10px 16px;margin:14px 0;background:var(--row)}
+.questions .label{font:700 12px/1.4 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.questions ul{margin:6px 0 0}
+
+.done-box{display:flex;align-items:center;gap:10px;margin:24px 0 0;padding:12px 16px;border:1px solid var(--rule);
+  border-radius:8px;background:var(--row);cursor:pointer;font-weight:600;user-select:none}
+.done-box input{width:20px;height:20px;accent-color:var(--done);margin:0;cursor:pointer}
+.done-box:has(input:checked){border-color:var(--done);color:var(--done)}
+
+hr{border:0;border-top:1px solid var(--rule);margin:24px 0}
+.to-top{display:none}
+
+/* ---------- small screens ---------- */
+@media (max-width: 960px){
+  .layout{display:block}
+  .sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+  .quick{display:none}
+  main{padding:20px 16px 80px}
+  .hero{padding:20px}
+  .hero h1{font-size:28px}
+  .part > details > summary{padding:14px 16px}
+  .body{padding:4px 16px 18px}
+  .sub > .inner{padding:4px 12px 12px}
+  .to-top{display:block;position:fixed;right:16px;bottom:16px;background:var(--accent);color:var(--panel);
+    text-decoration:none;font:600 14px var(--cond);padding:10px 14px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+}
+@media print{
+  .sidebar,.to-top,.done-box{display:none}
+  .layout{display:block}
+  .part,.sub{break-inside:auto}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<input type="checkbox" id="nav-hide" class="nav-toggle" aria-label="Hide the menu">
+<label for="nav-hide" class="nav-btn show-btn" title="Show the menu">&#9776; Menu</label>
+<div class="layout">
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="sidebar" id="toc">
+  <label for="nav-hide" class="nav-btn hide-btn" title="Hide the menu">&#171; Hide</label>
+  <p class="brand">Check Point Demo Lab</p>
+  <p class="side-title">Hands-On Lab</p>
+  <nav class="toc" aria-label="Lab sections">
+    <ol>
+      <li><a href="#portal-test-tenent"><span class="num"></span>Overview</a></li>
+    </ol>
+  </nav>
+
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main>
+
+<header class="hero" id="portal-test-tenent">
+  <h1>Portal-Test-Tenent</h1>
+  <p><em>Register new tenant</em></p>
+  <ol>
+    <li>Open a browser and go to <a href="https://portal.checkpoint.com/create-account">https://portal.checkpoint.com/create-account</a></li>
+  </ol>
+  <p>fill in the details. Even if you already have a portal login, you can create a new tenant for this exercise. Use a descriptive name such as “Workforce-AI-test-2026-myname” or similar.</p>
+  <p>a. If you do have a Portal login already:</p>
+  <p>i. Ensure that your corporate policies allow you to log into it from a non-corporate device. If you can login from a non-corporate device, go to Step 2 “Creating a new tenant account with an existing Portal login”</p>
+  <p>ii. If you are prevented from accessing your portal account, go to Step 3 “Creating a new Portal login” and create a new account with a non-corporate email address that you have access to (follow the process below to do this).</p>
+  <p>b. If you do not have a Portal account, go to Step 3 “Creating a new Portal login”.</p>
+  <ol start="2">
+    <li>Creating a new tenant account with an existing Portal login.</li>
+  </ol>
+  <p>a. Click the register now link and fill in the form using your existing email address, but set the account name to something descriptive such as “Workforce-AI-test-2026” or similar.,</p>
+  <figure><img src="https://github.com/user-attachments/assets/4cea7893-280c-4933-9c12-3bfb37e20798" alt="image" loading="lazy"></figure>
+  <p>c. Log in.</p>
+  <p>d. Skip to step 4 below “Creating the Trust between on-premises management server and the Check Point Portal.</p>
+  <figure><img src="https://github.com/user-attachments/assets/44f3bb08-0de8-46de-a5a3-fce32587f0fe" alt="image" loading="lazy"></figure>
+  <p>When you see the Account Created Successfully screen, click the Back to sign in link.</p>
+  <p>Sign in using your credentials.</p>
+</header>
+
+</main>
+</div>
+
+<a class="to-top" href="#toc">&#9776; Contents</a>
+</body>
+</html>
