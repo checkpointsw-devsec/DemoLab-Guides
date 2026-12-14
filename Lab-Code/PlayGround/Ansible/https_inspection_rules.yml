@@ -1,0 +1,72 @@
+---
+- name: Standard outbound HTTPS inspection
+  hosts: checkpoint_mgmt
+  gather_facts: false
+  connection: httpapi
+
+  vars_files:
+    - group_vars/all/vault.yml
+    - group_vars/all/vars.yml
+
+  vars:
+    n: "{{ resource_name_map }}"
+    standard_https_layer: "{{ standard_package.ansible_facts.package['https-inspection-layers']['outbound-https-layer']['name'] }}"
+    ansible_network_os: check_point.mgmt.checkpoint
+
+    ansible_httpapi_use_ssl: true
+    ansible_checkpoint_validate_certs: false
+    ansible_httpapi_validate_certs: false
+
+    ansible_user: ""
+    ansible_password: ""
+    ansible_checkpoint_use_api_key: true
+    ansible_api_key: "{{ vault_checkpoint_api_key }}"
+    ansible_checkpoint_domain: "{{ checkpoint_cloud_mgmt_id }}"
+
+  pre_tasks:
+    - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
+      check_point.mgmt.cp_mgmt_host_facts:
+        name: "{{ n['host_gw_back_int-v4'] }}"
+        details_level: standard
+      changed_when: false
+
+  tasks:
+    - name: Read the Standard policy package
+      check_point.mgmt.cp_mgmt_package_facts:
+        name: Standard
+        details_level: standard
+      register: standard_package
+      changed_when: false
+
+    - name: Verify that Standard has an outbound HTTPS inspection layer
+      ansible.builtin.assert:
+        that:
+          - standard_https_layer | default('') | trim | length > 0
+        fail_msg: Standard has no named outbound HTTPS inspection layer.
+
+    - name: Add HTTPS section at the top — {{ item }}
+      check_point.mgmt.cp_mgmt_https_section:
+        layer: "{{ standard_https_layer }}"
+        name: "{{ item }}"
+        position: top
+        state: present
+      loop:
+        - Bypass
+        - AI Agents and Server Visibility
+
+    - name: Inspect and log HTTPS traffic to the AI test domain
+      check_point.mgmt.cp_mgmt_https_rule:
+        layer: "{{ standard_https_layer }}"
+        name: Inspect AI test domain
+        position: top
+        source:
+          - "{{ n.net_branch1_v4_AI }}"
+        destination:
+          - "{{ n.testDomain_object1 }}"
+        action: Inspect
+        track: Log
+        state: present
+
+    - name: Publish HTTPS inspection changes
+      check_point.mgmt.cp_mgmt_publish:
+        wait_for_task: true
