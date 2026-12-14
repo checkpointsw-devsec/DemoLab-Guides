@@ -260,10 +260,50 @@ async function api(path, body) {
   }
 }
 
+// Explorer supplies the extension and MIME type independently of the actual bitmap encoding.
+async function prepareImage(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error('Choose an image smaller than 20 MB.');
+  const header = new DataView(await file.slice(0, 26).arrayBuffer());
+  if (header.byteLength < 2 || header.getUint16(0) !== 0x424d) return file;
+  if (header.byteLength < 26) throw new Error('The bitmap header is incomplete.');
+  const dib = header.getUint32(14, true);
+  const width = dib === 12 ? header.getUint16(18, true) : header.getInt32(18, true);
+  const height = dib === 12 ? header.getUint16(20, true) : Math.abs(header.getInt32(22, true));
+  if ((dib !== 12 && dib < 40) || width < 1 || height < 1 || width > 16384 || height > 16384 ||
+      width * height > 16777216) throw new Error('Choose a BMP of up to 16 megapixels and 16384 pixels per side.');
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file.slice(0, file.size, 'image/bmp'));
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error();
+    return new File([png], (file.name || 'image').replace(/\.[^.]*$/, '') + '.png', { type: 'image/png' });
+  } catch (_) {
+    throw new Error('Could not decode this BMP. Save it as a PNG and try again.');
+  } finally {
+    bitmap?.close();
+  }
+}
+
+let imageUploads = 0;
 async function upload(file) {
+  imageUploads++;
+  $('#btn-preview').disabled = $('#btn-export').disabled = true;
+  try {
+    return await sendImage(await prepareImage(file));
+  } finally {
+    imageUploads--;
+    $('#btn-preview').disabled = $('#btn-export').disabled = imageUploads > 0;
+  }
+}
+
+async function sendImage(file) {
   let name = file.name || '';
   if (!name || /^image\.(png|jpe?g|gif|webp)$/i.test(name)) {
-    const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    const ext = (name.split('.')[1] || file.type.split('/')[1] || 'png').toLowerCase().replace('jpeg', 'jpg');
     const d = new Date();
     const p = n => String(n).padStart(2, '0');
     name = `image-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
@@ -275,6 +315,12 @@ async function upload(file) {
 }
 
 const altFrom = src => src.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
+
+function setFigureSource(figure, src) {
+  if (typeof figure.link === 'string' && figure.link === figure.src) figure.link = true;
+  figure.src = src;
+  if (!figure.alt) figure.alt = altFrom(src);
+}
 
 /* ---------------------------------------------------------------- canvas */
 
@@ -594,10 +640,13 @@ function dropTarget(e) {
   if (block) {
     const r = block.getBoundingClientRect();
     const edge = Math.min(14, r.height / 4);
-    if (e.clientY < r.top + edge || e.clientY > r.bottom - edge) {
+    const singleFile = !dragInfo && (e.dataTransfer?.files.length ||
+      [...(e.dataTransfer?.items || [])].filter(item => item.kind === 'file').length) === 1;
+    if (singleFile && block.dataset.t === 'figure' && block.querySelector('.mc-ph')) {
+      replaceFigure = block;
+    } else if (e.clientY < r.top + edge || e.clientY > r.bottom - edge) {
       c = block.parentElement.closest('[data-c]');
-    } else if (!dragInfo && block.dataset.t === 'figure' &&
-               [...e.dataTransfer.items].filter(item => item.kind === 'file').length === 1) {
+    } else if (singleFile && block.dataset.t === 'figure') {
       replaceFigure = block;
     } else if (!c || !block.contains(c)) {
       const inner = block.querySelector(`[data-c="${block.dataset.u}:children"]`);
@@ -665,7 +714,7 @@ function hideDrop() {
 }
 
 async function doDrop(t, e) {
-  const files = e.dataTransfer ? [...e.dataTransfer.files].filter(f => /^image\//.test(f.type)) : [];
+  const files = e.dataTransfer ? [...e.dataTransfer.files] : [];
   if (dragInfo && dragInfo.add) {
     addBlockAt(dragInfo.add, t.info.arr, t.index);
     return;
@@ -688,8 +737,7 @@ async function doDrop(t, e) {
       }
       pushUndo();
       if (n) {
-        n.src = srcs[0];
-        if (!n.alt) n.alt = altFrom(srcs[0]);
+        setFigureSource(n, srcs[0]);
         sel = n._u;
       } else {
         const current = before ? destination.arr.indexOf(before) : -1;
@@ -702,9 +750,9 @@ async function doDrop(t, e) {
           sel = b._u;
         });
       }
-      status(`Added ${srcs.join(', ')}`);
+      status(`Added ${srcs.join(', ')}. Export to copy the image files beside the guide.`);
     } catch (err) { status(err.message, true); return; }
-  } else return;
+  } else { status('Drop an image file from Explorer.', true); return; }
   textKey = null;
   render();
   showProps();
@@ -998,6 +1046,18 @@ function wireMoveHandle() {
 
 function wireCanvas() {
   const win = cdoc.defaultView;
+  function showBrokenImage(img) {
+    if (!img.matches?.('figure[data-u] img')) return;
+    const placeholder = cdoc.createElement('span');
+    placeholder.className = 'mc-ph';
+    placeholder.textContent = 'Could not load this image. Drop a file here to replace it.';
+    img.replaceWith(placeholder);
+  }
+  cdoc.addEventListener('error', e => showBrokenImage(e.target), true);
+  // The srcdoc load event can fire after its initial image requests have already failed.
+  cdoc.querySelectorAll('figure[data-u] img').forEach(img => {
+    if (img.complete && !img.naturalWidth) showBrokenImage(img);
+  });
   win.addEventListener('scroll', positionTools, { passive: true });
   win.addEventListener('resize', positionTools);
 
@@ -1090,6 +1150,7 @@ function wireCanvas() {
     if (!dragType(e)) return;          // ordinary text drag inside an editable field
     e.preventDefault();                // never let the browser open a dropped file
     if (t) doDrop(t, e);
+    else if (e.dataTransfer.types.includes('Files')) status('Drop the file onto an Image component or inside a guide section.', true);
     dragInfo = null;
   });
 }
@@ -1227,7 +1288,11 @@ function pasteIntoCanvas(e) {
   const html = data.getData('text/html');
   const files = [...data.files].filter(f => /^image\//.test(f.type));
   if (files.length && (!el || !text.trim())) {
-    e.preventDefault(); insertImagesAfterSelection(files); return;
+    e.preventDefault();
+    const figure = sel && nodeOf(sel);
+    if (files.length === 1 && figure?.type === 'figure') replaceFigureFromFile(figure, files[0]);
+    else insertImagesAfterSelection(files);
+    return;
   }
   if (!el) return;
   e.preventDefault();
@@ -1750,8 +1815,8 @@ function showProps() {
     `<button data-act="dup"${node.type === 'hero' ? ' disabled' : ''}>Duplicate</button><button data-act="del" class="danger">Delete</button></div>`;
   html += defs.map(([path, label, kind, opts]) => fieldHtml(path, label, kind, opts, getPath(node, path))).join('');
   if (node.type === 'figure') {
-    html += '<div class="field"><label for="pf-file">Pick an image file</label><input type="file" id="pf-file" accept="image/png,image/jpeg,image/gif,image/webp"></div>' +
-      '<p class="hint">Images are stored in the <code>images</code> folder next to the exported page.</p>';
+    html += '<div class="field"><label for="pf-file">Choose an image or drop it here</label><input type="file" id="pf-file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,.bmp"></div>' +
+      '<p class="hint">Export copies the image into the <code>images</code> folder next to the guide. BMP files are converted to PNG.</p>';
   }
   if (node.type === 'table') {
     html += '<h3>Rows and columns</h3><div class="btns"><button data-act="row+">+ Row</button><button data-act="row-">&minus; Row</button>' +
@@ -1786,18 +1851,19 @@ function wireProps() {
     setPath(node, path, v);
     render();
   });
-  p.addEventListener('change', async e => {
-    if (e.target.id !== 'pf-file' || !e.target.files.length) return;
-    const figure = nodeOf(sel);
-    try {
-      const src = await upload(e.target.files[0]);
-      if (nodeOf(figure._u) !== figure) { status('The selected image was removed during upload.', true); return; }
-      pushUndo();
-      figure.src = src;
-      if (!figure.alt) figure.alt = altFrom(src);
-      render(); showProps();
-      status(`Added ${src}`);
-    } catch (err) { status(err.message, true); }
+  p.addEventListener('change', e => {
+    if (e.target.id === 'pf-file' && e.target.files.length) replaceFigureFromFile(nodeOf(sel), e.target.files[0]);
+  });
+  p.addEventListener('dragover', e => {
+    if (!sel || nodeOf(sel)?.type !== 'figure' || !e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  p.addEventListener('drop', e => {
+    if (!sel || nodeOf(sel)?.type !== 'figure' || !e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    if (e.dataTransfer.files.length === 1) replaceFigureFromFile(nodeOf(sel), e.dataTransfer.files[0]);
+    else status('Drop one image file to replace the selected image.', true);
   });
   p.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
@@ -1825,6 +1891,18 @@ function wireProps() {
     else if (node && node.type === 'table') tableAction(node, a);
     render(); showProps();
   });
+}
+
+async function replaceFigureFromFile(figure, file) {
+  try {
+    status('Uploading image…');
+    const src = await upload(file);
+    if (nodeOf(figure._u) !== figure) { status('The selected image was removed during upload.', true); return; }
+    pushUndo();
+    setFigureSource(figure, src);
+    render(); showProps();
+    status(`Added ${src}. Export to copy the image file beside the guide.`);
+  } catch (err) { status(err.message, true); }
 }
 
 function tableAction(t, a) {

@@ -320,8 +320,85 @@ async function run() {
     assert.deepEqual([...manualHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1].trim()), [mapScript]);
     assert.ok(!manualHtml.includes('contenteditable=') && !manualHtml.includes('mc-tools'));
     assert.match(await fs.readFile(path.join(path.dirname(dest), 'manual.md'), 'utf8'), /Edited in the Field Manual/);
+
+    // Work on a saved HTML guide in an isolated folder, as when adding an Explorer image to IPv6/index.html.
+    const ipv6 = path.join(folder, 'IPv6', 'index.html');
+    await fs.mkdir(path.dirname(ipv6));
+    await fs.writeFile(ipv6, html);
+    await click('#btn-open');
+    await evaluate(file => {
+      document.querySelector('#open-path').value = file;
+      document.querySelector('#open-load').click();
+    }, ipv6);
+    await until(() => evaluate(() => !!document.querySelector('#canvas').contentDocument?.querySelector('section.part .body p[data-u]')), 'saved HTML guide');
+    await evaluate(() => {
+      const d = document.querySelector('#canvas').contentDocument;
+      d.querySelector('section.part .body p[data-u]').click();
+      document.querySelector('[data-add="figure"]').click();
+    });
+    const point = await evaluate(() => {
+      const frame = document.querySelector('#canvas');
+      const d = frame.contentDocument;
+      const empty = d.querySelector('figure .mc-ph');
+      empty.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = empty.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (!empty.contains(d.elementFromPoint(x, y))) throw new Error('Empty image drop target obscured');
+      const origin = frame.getBoundingClientRect();
+      return { x: origin.left + frame.clientLeft + x, y: origin.top + frame.clientTop + y };
+    });
+    const pixels = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+    const sourceImage = path.join(folder, 'Scope diagram.png');
+    await fs.writeFile(sourceImage, pixels);
+    async function dropFile(file, target) {
+      const data = { items: [], files: [file], dragOperationsMask: 1 };
+      for (const type of ['dragEnter', 'dragOver', 'drop']) {
+        await cdp('Input.dispatchDragEvent', { type, ...target, data });
+      }
+    }
+    await dropFile(sourceImage, point);
+    const imageRef = await until(() => evaluate(() => {
+      const d = document.querySelector('#canvas').contentDocument;
+      const img = d.querySelector('figure img');
+      return d.querySelectorAll('figure').length === 1 && img?.complete && img.naturalWidth === 1 && img.getAttribute('src');
+    }), 'dropped file to appear in the existing figure');
+    assert.match(imageRef, /^\.\/images\/[^/]+\.png$/i);
+    // Explorer may supply BMP bytes with a .png filename. A 2x1, 24-bit BMP holds red and green pixels.
+    const bmp = Buffer.alloc(62);
+    bmp.write('BM'); bmp.writeUInt32LE(62, 2); bmp.writeUInt32LE(54, 10);
+    bmp.writeUInt32LE(40, 14); bmp.writeInt32LE(2, 18); bmp.writeInt32LE(1, 22);
+    bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28); bmp.writeUInt32LE(8, 34);
+    bmp.set([0, 0, 255, 0, 255, 0], 54);
+    const misnamed = path.join(folder, 'scope.png');
+    await fs.writeFile(misnamed, bmp);
+    await click('[data-add="figure"]');
+    const properties = await evaluate(() => {
+      const field = document.querySelector('#pf-src');
+      field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = field.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await dropFile(misnamed, properties);
+    const convertedRef = await until(() => evaluate(() => {
+      const d = document.querySelector('#canvas').contentDocument;
+      const img = [...d.querySelectorAll('figure img')].find(el => el.naturalWidth === 2);
+      if (!img || !img.complete || img.naturalHeight !== 1) return false;
+      const canvas = d.createElement('canvas');
+      canvas.width = 2; canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return { path: img.getAttribute('src'), rgba: [...ctx.getImageData(0, 0, 2, 1).data] };
+    }), 'mislabeled BMP to appear in the second figure');
+    assert.deepEqual(convertedRef.rgba, [255, 0, 0, 255, 0, 255, 0, 255]);
+    assert.match(convertedRef.path, /^\.\/images\/[^/]+\.png$/i);
+    const imageExport = path.join(folder, 'export-ipv6', 'index.html');
+    await exportGuide(imageExport, '');
+    assert.ok((await fs.readFile(imageExport, 'utf8')).includes('src="' + imageRef + '"'));
+    assert.deepEqual(await fs.readFile(path.join(path.dirname(imageExport), imageRef)), pixels);
+    const normalized = await fs.readFile(path.join(path.dirname(imageExport), convertedRef.path));
+    assert.equal(normalized.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.deepEqual(exceptions, []);
-    console.log('Passed Markdown open, split/merge, section and list Enter, undo/redo, insertion, linked paste, pointer and dialog moves, standard and Field Manual exports, draft and compact workspace.');
+    console.log('Passed Markdown open, split/merge, section and list Enter, undo/redo, insertion, linked paste, pointer and dialog moves, standard and Field Manual exports, draft recovery, compact workspace and Explorer image drops.');
     await cdp('Browser.close').catch(() => {});
   } finally {
     socket?.close();

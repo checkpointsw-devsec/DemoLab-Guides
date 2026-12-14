@@ -277,6 +277,24 @@ class Server(unittest.TestCase):
         self.assertEqual(res["missing"], [])
         self.assertEqual((folder / "images" / "shot-a.png").read_bytes(), PNG + b"a")
 
+    def test_export_accepts_relative_image_path_and_rejects_directory_in_figure(self):
+        blob = PNG + b"ipv6-scope"
+        self.req("POST", "/api/upload", blob, {"X-Filename": "scope.png"})
+        out = self.tmp / "ipv6-assets" / "index.html"
+        html = '<figure><a href="images/scope.png"><img src="images/scope.png"></a></figure>'
+        page = {"path": str(out), "html": html}
+        status, data, _ = self.req("POST", "/api/export", page)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(json.loads(data)["copied"], ["scope.png"])
+        self.assertEqual((out.parent / "images" / "scope.png").read_bytes(), blob)
+        for directory in ("images", "./images/"):
+            with self.subTest(directory=directory):
+                invalid = html.replace("images/scope.png", directory)
+                status, data, _ = self.req("POST", "/api/export", dict(page, html=invalid, overwrite=True))
+                self.assertEqual(status, 400, data)
+                self.assertIn("image file", json.loads(data)["error"])
+                self.assertEqual(out.read_text(encoding="utf-8"), html)
+
     def test_load_collects_images_from_other_places(self):
         src = self.tmp / "src-page"
         (src / "pics").mkdir(parents=True)

@@ -33,7 +33,8 @@ The server opens your browser. To open another tab, use the local URL with the s
 - Paste copied text into a field to keep its hyperlinks, labels, basic formatting and line breaks. A pasted web address becomes a link. To make existing words clickable, select them and paste the address. Code blocks accept plain text.
 - Select words or place the caret in a link, then click **Link** or press Ctrl+K (Cmd+K on Mac). The dialog lets you change the address, edit the label or remove the link. At an empty caret, enter an address and an optional label to insert a link.
 - The toolbar supports bold, italic, underline, strike-through, inline code and the template fonts. **Emoji** searches by meaning or shortcode. **Undo** and **Redo** apply to text and structural edits. Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z to redo.
-- Paste a screenshot, drop an image file into the page or select a file in an Image block's properties. Dropping one picture in the center of a figure replaces its image. Dropping at the edge inserts a separate figure. On export, local pictures are copied into an `images/` folder beside the HTML.
+- Add an **Image** block and drop a picture from File Explorer onto its placeholder, or choose the file in **Properties**. The picture appears in the editor after upload. The editor converts Windows bitmaps (BMP) to PNG. To replace an existing picture, drop onto its center. Dropping at its edge inserts a separate figure. You can also paste a screenshot.
+- Choose **Export** to copy staged pictures into the `images/` folder beside the exported HTML. For example, exporting `PlayBooks/IPv6/index.html` with `scope.png` writes `PlayBooks/IPv6/images/scope.png`. The image path in the guide includes the filename, `./images/scope.png`.
 
 ## Preview and export
 

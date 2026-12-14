@@ -185,6 +185,30 @@ def adopt_images(model, base):
     return model
 
 
+def export_image_refs(html):
+    """Collect local image references and catch a figure pointing at the images folder itself."""
+    refs = set()
+    pending = [(mc_parser.parse_dom(html), False)]
+    while pending:
+        el, in_figure = pending.pop()
+        in_figure = in_figure or el.tag == "figure"
+        pending.extend((child, in_figure) for child in el.elements())
+        for attr in ("src", "href"):
+            value = el.attrs.get(attr)
+            if not value:
+                continue
+            path = re.split(r"[?#]", value.strip(), maxsplit=1)[0].replace("\\", "/")
+            path = path.removeprefix("./")
+            if in_figure and el.tag == "img" and attr == "src" and path.rstrip("/").lower() == "images":
+                raise ValueError(f'An image component points to the folder "{value}". '
+                                 'Drop a picture onto the component or pick an image file in Properties, then export again.')
+            if path.startswith("images/"):
+                name = path[len("images/"):]
+                if "/" not in name and safe_image_name(name):
+                    refs.add(name)
+    return sorted(refs)
+
+
 def file_hash(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -354,7 +378,8 @@ class Handler(BaseHTTPRequestHandler):
         blob = self.read_body(MAX_UPLOAD)
         ext = Path(name).suffix.lower()
         if not is_image_bytes(blob, ext):
-            raise ValueError("The file content is not a valid " + ext + " image")
+            raise ValueError(f"{name} has a {ext} extension, but its contents do not match that image format. "
+                             "Save the picture as PNG, JPEG, GIF, or WebP and try again.")
         self.json(HTTPStatus.OK, {"src": stage_image(name, blob)})
 
     def api_preview(self):
@@ -377,6 +402,7 @@ class Handler(BaseHTTPRequestHandler):
         html, md = data.get("html"), data.get("md")
         if not isinstance(html, str) or not html.strip():
             raise ValueError("Nothing to export")
+        refs = export_image_refs(html)
         out_dir = target.parent
         files = [target] + ([out_dir / md_name] if md_name else [])
         existing = [str(f) for f in files if f.exists()]
@@ -385,8 +411,6 @@ class Handler(BaseHTTPRequestHandler):
 
         out_dir.mkdir(parents=True, exist_ok=True)
         copied, missing = [], []
-        # every image the page uses: <img src> and links to the full-size picture (<a href>)
-        refs = sorted(r for r in set(re.findall(r'\b(?:src|href)="\./images/([^"/?#]+)"', html)) if safe_image_name(r))
         if refs:
             (out_dir / "images").mkdir(exist_ok=True)
         for ref in refs:
