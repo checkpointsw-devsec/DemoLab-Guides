@@ -28,5 +28,8 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
+
+    - name: Publish and verify the VPN community
+      ansible.builtin.import_tasks: tasks/publish_policy.yml

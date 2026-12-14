@@ -278,5 +278,3 @@
 
     - name: Publish Branch policy changes
       ansible.builtin.import_tasks: tasks/publish_policy.yml
-      vars:
-        policy_package: "{{ branch_policy_package_name }}"

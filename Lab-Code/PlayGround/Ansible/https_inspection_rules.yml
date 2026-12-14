@@ -13,7 +13,7 @@
     standard_https_layer: "{{ standard_package.ansible_facts.package['https-inspection-layers']['outbound-https-layer']['name'] }}"
 
   pre_tasks:
-    # Validate both rule endpoints before publishing either section.
+    # Validate both rule endpoints before editing the layer.
     - name: Verify the source network for HTTPS inspection
       check_point.mgmt.cp_mgmt_network_facts:
         name: "{{ n.net_branch1_v4_AI }}"
@@ -46,14 +46,14 @@
           - standard_https_layer | trim | lower not in ([branch_https_package, dc_https_package] | map('trim') | map('lower') | list)
         fail_msg: Standard uses a dedicated branch or DC HTTPS layer. Check the package assignments.
 
-    # Insert in reverse display order. Publish each change before the next edit.
+    # Insert in reverse display order within the same session.
     - name: Add Bypass at the top of the HTTPS layer
       check_point.mgmt.cp_mgmt_https_section:
         layer: "{{ standard_https_layer }}"
         name: Bypass
         position: top
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
 
     - name: Add AI Agents and Server Visibility at the top of the HTTPS layer
@@ -62,7 +62,7 @@
         name: AI Agents and Server Visibility
         position: top
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
 
     - name: Inspect and log HTTPS traffic to the AI test domain
@@ -78,5 +78,8 @@
         action: Inspect
         track: Log
         state: present
-        auto_publish_session: true
+        auto_publish_session: false
         wait_for_task: true
+
+    - name: Publish and verify the Standard HTTPS inspection
+      ansible.builtin.import_tasks: tasks/publish_policy.yml

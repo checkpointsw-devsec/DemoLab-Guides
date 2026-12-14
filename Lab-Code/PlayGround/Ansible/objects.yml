@@ -10,24 +10,23 @@
     - vars/checkpoint.yml
     - vars/objects.yml
 
-  # Publish on the same connection that wrote each object. This lets the
-  # next AWX job use the object even if the HTTPAPI session changes.
+  # Keep all object writes in the current session until the final publish.
   module_defaults:
     check_point.mgmt.cp_mgmt_service_tcp:
       state: present
-      auto_publish_session: true
+      auto_publish_session: false
       wait_for_task: true
     check_point.mgmt.cp_mgmt_host:
       state: present
-      auto_publish_session: true
+      auto_publish_session: false
       wait_for_task: true
     check_point.mgmt.cp_mgmt_network:
       state: present
-      auto_publish_session: true
+      auto_publish_session: false
       wait_for_task: true
     check_point.mgmt.cp_mgmt_dns_domain:
       state: present
-      auto_publish_session: true
+      auto_publish_session: false
       wait_for_task: true
 
   pre_tasks:
@@ -99,3 +98,6 @@
       loop: "{{ checkpoint_dns_domains }}"
       loop_control:
         loop_var: domain_name
+
+    - name: Publish and verify the object catalog
+      ansible.builtin.import_tasks: tasks/publish_policy.yml

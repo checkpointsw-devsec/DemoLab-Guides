@@ -279,5 +279,3 @@
 
     - name: Publish DC policy changes
       ansible.builtin.import_tasks: tasks/publish_policy.yml
-      vars:
-        policy_package: "{{ dc_policy_package_name }}"
