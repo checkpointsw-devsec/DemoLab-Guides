@@ -22,11 +22,14 @@ SAMPLE = APP.parent / "PlayBooks" / "SD-WAN" / "index.html"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
-def render(model, tmp):
+def render(model, tmp, assets=None):
     """Render a model with core.js; returns (html, markdown)."""
     m, h, md = tmp / "m.json", tmp / "o.html", tmp / "o.md"
     m.write_text(json.dumps(model), encoding="utf-8")
-    subprocess.run(["node", str(APP / "tests" / "render.js"), str(m), str(h), str(md)], check=True)
+    args = ["node", str(APP / "tests" / "render.js"), str(m), str(h), str(md)]
+    if assets is not None:
+        args.append(str(assets))
+    subprocess.run(args, check=True)
     return h.read_text(encoding="utf-8"), md.read_text(encoding="utf-8")
 
 
@@ -73,13 +76,14 @@ class RoundTrip(unittest.TestCase):
         _, md = render(mc_parser.parse_page(SAMPLE.read_text(encoding="utf-8")), self.tmp)
         self.assertTrue(md.startswith('<a id="overview"></a>\n\n# Check Point SD-WAN'))
         self.assertIn("- [Part 0: Get familiar with the environment](#part-0)", md)
-        self.assertIn("```bash\nwsc restart\n```", md)
+        self.assertIn("```bash\nvi /var/tmp/payload.json\n```", md)
         self.assertIn("![Gateways and Servers health view](./images/Gateway-health.png)", md)
         self.assertIn("> **Expected result**", md)
         self.assertIn("- [ ] Mark Part 0 as done", md)
 
 
 class FieldManual(unittest.TestCase):
+    @unittest.skipUnless((APP.parent / "demolab-manual.html").is_file(), "Optional Field Manual starter is not installed")
     def test_edit_render_reload_actual_manual(self):
         src = (APP.parent / "demolab-manual.html").read_text(encoding="utf-8")
         model = mc_parser.parse_page(src)
@@ -101,15 +105,33 @@ class FieldManual(unittest.TestCase):
         self.assertIn(r".\ImportDemoLabToGitLab.ps1 -Apply", md)
         self.assertNotIn('contenteditable=', html)
 
-    def test_other_frames_and_imported_scripts_are_not_copied(self):
-        src = (APP.parent / "demolab-manual.html").read_text(encoding="utf-8")
-        src = src.replace(mc_parser.MAP_URL, "https://example.org/untrusted")
-        src = src.replace("</head>", "<script>unknownScript()</script></head>")
+    def test_manual_template_and_trusted_map_round_trip(self):
+        # Exercise the optional layout even in checkouts without the standalone Field Manual starter.
+        src = (APP / "tests" / "fixtures" / "field-manual.html").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
-            html, _ = render(mc_parser.parse_page(src), Path(tmp))
-        self.assertNotIn("unknownScript", html)
-        self.assertNotIn("<iframe", html)
-        self.assertNotIn("<script", html)
+            assets = Path(tmp)
+            (assets / "demolab.css").write_text(".manual { display: grid; }", encoding="utf-8")
+            (assets / "live-map.js").write_text("/* fixture map updater */", encoding="utf-8")
+            model = mc_parser.parse_page(src)
+            self.assertEqual(model["layout"], "manual")
+            chapter = model["blocks"][1]
+            chapter["title"] = "Updated chapter"
+            chapter["children"][0]["html"] = 'See <a href="../notes.html">the notes</a>.'
+            html, md = render(model, assets, assets)
+            self.assertEqual(mc_parser.parse_page(html), model)
+            self.assertIn(".manual { display: grid; }", html)
+            self.assertEqual(re.findall(r"<script>\s*(.*?)\s*</script>", html, re.S), ["/* fixture map updater */"])
+            self.assertIn("[the notes](../notes.html)", md)
+            self.assertIn("Updated chapter", md)
+            self.assertNotIn("contenteditable=", html)
+
+            # A different frame and a script embedded in the source must never reach the output.
+            src = src.replace(mc_parser.MAP_URL, "https://example.org/untrusted")
+            src = src.replace("</head>", "<script>unknownScript()</script></head>")
+            html, _ = render(mc_parser.parse_page(src), assets, assets)
+            self.assertNotIn("unknownScript", html)
+            self.assertNotIn("<iframe", html)
+            self.assertNotIn("<script", html)
 
 
 class Emoji(unittest.TestCase):
@@ -128,6 +150,14 @@ class Emoji(unittest.TestCase):
 
 
 class Sanitizing(unittest.TestCase):
+    def test_pasted_link_destinations(self):
+        hrefs = ["https://example.test/a?b=1&c=2", "../guide.html#lab", "#intro", "mailto:team@example.test",
+                 "javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,test"]
+        self.assertEqual(node_eval(json.dumps(hrefs) + ".map(MC.linkHref)"), hrefs[:4] + ["", "", ""])
+        link = '<a href="../Lab Guide (1).html?x=1&amp;y=2">Read [v2] <strong>guide</strong></a>'
+        self.assertEqual(node_eval("MC.inlineMd(" + json.dumps(link) + ")"),
+                         r"[Read \[v2\] **guide**](<../Lab Guide (1).html?x=1&y=2>)")
+
     def test_inline_allowlist(self):
         out = node_eval('MC.cleanInline(\'<b onclick="x()">a</b><img src=x onerror=alert(1)>'
                         '<a href="javascript:alert(1)">l</a><a href="https://x" target="_blank">ok</a><span>s</span>\')')
@@ -278,7 +308,7 @@ class Server(unittest.TestCase):
         status, data, _ = self.req("POST", "/api/load", {"path": str(SAMPLE.parent)})
         self.assertEqual(status, 200)
         res = json.loads(data)
-        self.assertEqual(res["mdFiles"], ["SD-WAN-OnPrem-Lab-Guide.md"])
+        self.assertEqual(res["mdFiles"], sorted(p.name for p in SAMPLE.parent.glob("*.md")))
         self.assertEqual(res["model"]["blocks"][0]["type"], "hero")
         self.assertEqual(self.req("GET", "/work/images/Gateway-health.png")[0], 200)
 

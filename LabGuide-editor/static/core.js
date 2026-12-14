@@ -9,6 +9,17 @@
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const attr = s => esc(s).replace(/"/g, '&quot;');
 
+// A human-entered or pasted link may point to a web address, email, phone or relative guide.
+function linkHref(value) {
+  const url = String(value || '').trim();
+  const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(url);
+  if (/[\x00-\x1f\x7f]/.test(url) || (scheme && !/^(?:https?|mailto|tel|ftp):$/i.test(scheme[0]))) return '';
+  return url;
+}
+
+function markdownDestination(url) {
+  return /[\s()<>]/.test(url) ? '<' + url.replace(/</g, '%3C').replace(/>/g, '%3E') + '>' : url;
+}
 const INLINE_TAGS = new Set(['strong', 'b', 'em', 'i', 'u', 's', 'code', 'a', 'br', 'sub', 'sup', 'kbd', 'span']);
 const TAG_ALIAS = { strike: 's', del: 's', ins: 'u' };          // browsers write <strike> for strike-through
 // Font switch: a span may carry exactly one of these classes (defined in templates/base.html); other spans are unwrapped.
@@ -417,7 +428,11 @@ function inlineMd(html, opts) {
   while ((m = re.exec(s))) {
     if (m[4] != null) {
       if (inCode) code += m[4];
-      else out += decode(m[4]).replace(/</g, '&lt;').replace(/\|/g, opts && opts.table ? '\\|' : '|');
+      else {
+        let text = decode(m[4]).replace(/</g, '&lt;');
+        if (links.length) text = text.replace(/[\[\]\\]/g, '\\$&');
+        out += opts && opts.table ? text.replace(/\|/g, '\\|') : text;
+      }
       continue;
     }
     const close = m[1] === '/', tag = m[2];
@@ -441,7 +456,7 @@ function inlineMd(html, opts) {
         const h = /href="([^"]*)"/.exec(m[3]);
         links.push(h ? decode(h[1]) : '');
         out += '[';
-      } else out += `](${links.pop() || '#'})`;
+      } else out += `](${markdownDestination(links.pop() || '#')})`;
     }
   }
   return out.replace(/[ \t]+/g, ' ').trim();
@@ -510,7 +525,7 @@ function mdBlock(b, level) {
       const cap = b.caption ? `\n\n*${inlineMd(b.caption)}*` : '';
       const img = `![${String(b.alt || '').replace(/[\[\]]/g, '')}](${b.src})`;
       const href = figureHref(b);
-      const dest = href && /[\s()]/.test(href) ? '<' + href.replace(/>/g, '%3E') + '>' : href;
+      const dest = markdownDestination(href);
       const linked = href && href !== b.src ? `[${img}](${dest})` : img;
       return `<div align="center">\n\n${linked}${cap}\n\n</div>`;
     }
@@ -598,7 +613,7 @@ function newDocument() {
   };
 }
 
-const MC = { esc, attr, cleanInline, cleanRaw, decode, plain, slug, kids, walk, tocEntries, pageCss, renderBlock, renderBlocks,
+const MC = { esc, attr, linkHref, cleanInline, cleanRaw, decode, plain, slug, kids, walk, tocEntries, pageCss, renderBlock, renderBlocks,
   renderToc, renderSidebar, renderMain, renderPage, renderMarkdown, inlineMd, newBlock, newDocument };
 if (typeof module !== 'undefined' && module.exports) module.exports = MC;
 else root.MC = MC;

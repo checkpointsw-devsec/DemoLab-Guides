@@ -15,12 +15,13 @@ let BROWSE_ROOT = '';
 let doc = null;          // the document model
 let cdoc = null;         // canvas document (iframe)
 let sel = null;          // selected block uid
-let srcPath = '';        // last opened guide or exported HTML path
-let mdName = '';
+// History entries for one guide share its current export destination (including Save As).
+let guideFile = { path: '', mdName: null };
 let dragInfo = null;     // {add: paletteKey} | {move: uid}
 let pendingFocus = null; // {u, f}
 let lastCell = null;     // last focused table cell {u, r, c}
-let textKey = null;      // field currently being typed into (one undo step per field visit)
+let textKey = null;
+let lastTyped = 0;
 const undoStack = [];
 const redoStack = [];
 
@@ -128,9 +129,9 @@ const NAMES = { hero: 'Page header', part: 'Part', sub: 'Sub-section', extra: 'E
   list: 'List', code: 'Code block', table: 'Table', figure: 'Image', callout: 'Callout', questions: 'Questions',
   facts: 'Fact tiles', done: 'Done box', hr: 'Divider', html: 'Raw HTML', topology: 'Live network map' };
 
-function canDrop(kind, type) {
+function canDrop(kind, type, movingUid) {
   if (type === 'topology') return doc.layout === 'manual' && kind === 'part';
-  if (kind === 'root') return type === 'part' || type === 'html' || (type === 'hero' && !doc.blocks.some(b => b.type === 'hero'));
+  if (kind === 'root') return type === 'part' || type === 'html' || (type === 'hero' && !doc.blocks.some(b => b.type === 'hero' && b._u !== movingUid));
   if (type === 'part' || type === 'hero') return false;
   if (type === 'sub' || type === 'extra') return kind === 'part' || kind === 'sub' || kind === 'extra';
   if (type === 'done') return kind === 'part';
@@ -148,7 +149,20 @@ function containerInfo(el) {
 
 /* ---------------------------------------------------------------- undo / draft */
 
-function snapshot() { return JSON.stringify(strip(doc)); }
+// Keep runtime block IDs in history so undo can restore the selection as well as the content.
+function snapshot() {
+  const el = document.activeElement === frame && cdoc?.activeElement?.closest('[data-f]');
+  const selection = el && cdoc.getSelection();
+  let focus = null;
+  if (selection?.rangeCount && el.contains(selection.anchorNode)) {
+    const range = selection.getRangeAt(0);
+    if (el.contains(range.commonAncestorContainer)) {
+      const prefix = fieldFragment(el, range, true);
+      focus = { u: el.dataset.fu, f: el.dataset.f, caret: prefix.textContent.length + prefix.querySelectorAll('br').length };
+    }
+  }
+  return { model: JSON.stringify(doc), sel, guideFile, focus };
+}
 
 function pushUndo() {
   undoStack.push(snapshot());
@@ -157,11 +171,21 @@ function pushUndo() {
   updateUndoButtons();
 }
 
-function restore(json) {
-  doc = JSON.parse(json);
-  tag(doc.blocks);
-  sel = null;
+function beginTextEdit(key) {
+  const now = performance.now();
+  if (textKey !== key || now - lastTyped > 1200) pushUndo();
+  textKey = key;
+  lastTyped = now;
+}
+
+function restore(state) {
+  doc = JSON.parse(state.model);
+  sel = state.sel;
+  guideFile = state.guideFile;
+  pendingFocus = state.focus;
+  lastCell = null;
   textKey = null;
+  updatePath();
   render();
   showProps();
 }
@@ -188,9 +212,19 @@ function updateUndoButtons() {
 let draftTimer = 0;
 function saveDraft() {
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc: strip(doc), srcPath, mdName })); } catch (_) { /* storage unavailable */ }
-  }, 600);
+  if (!draftTimer) $('#draft-state').textContent = 'Saving draft…';
+  draftTimer = setTimeout(writeDraft, 600);
+}
+
+function writeDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ doc: strip(doc), srcPath: guideFile.path, mdName: guideFile.mdName }));
+    $('#draft-state').textContent = 'Draft saved locally';
+  } catch (_) {
+    $('#draft-state').textContent = 'Draft unavailable · use Export to save';
+  }
 }
 
 function loadDraft() {
@@ -207,15 +241,23 @@ function status(msg, isErr) {
   const s = $('#status');
   s.textContent = msg;
   s.className = isErr ? 'err' : '';
+  const error = document.querySelector('dialog[open] .dialog-error');
+  if (error) {
+    error.textContent = isErr ? msg : '';
+    error.hidden = !isErr;
+  }
   clearTimeout(statusTimer);
   if (!isErr) statusTimer = setTimeout(() => { s.textContent = ''; }, 6000);
 }
 
 async function api(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MC-Token': TOKEN }, body: JSON.stringify(body || {}) });
-  let j = {};
-  try { j = await r.json(); } catch (_) { /* empty body */ }
-  return { ok: r.ok, status: r.status, j };
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MC-Token': TOKEN }, body: JSON.stringify(body || {}) });
+    const j = await r.json();
+    return { ok: r.ok, status: r.status, j };
+  } catch (_) {
+    return { ok: false, j: { error: 'Could not reach the editor server. Check that server.py is running.' } };
+  }
 }
 
 async function upload(file) {
@@ -249,13 +291,20 @@ pre [contenteditable]:empty::before{color:#93A3B3}
 .mc-ph{display:block;padding:40px 24px;min-width:320px;border:2px dashed var(--rule);border-radius:8px;color:var(--muted);font-size:14px}
 .mc-raw{outline:1px dotted var(--muted);outline-offset:2px}
 .mc-drop{position:absolute;height:4px;margin-top:-2px;background:#E8590C;border-radius:2px;pointer-events:none;z-index:50;display:none}
+.mc-drop::before{content:attr(data-label);position:absolute;bottom:4px;left:0;padding:3px 7px;
+  max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:4px;
+  background:#963800;color:white;font:600 12px/1.35 "Segoe UI",system-ui,sans-serif}
 .mc-drop-c{outline:2px dashed #E8590C !important;outline-offset:2px}
 .mc-tools{position:absolute;z-index:60;display:none;gap:2px;background:#16263A;border-radius:6px;padding:2px;
   box-shadow:0 2px 8px rgba(0,0,0,.3);font:12px/1 "Segoe UI",system-ui,sans-serif}
 .mc-tools span{color:#93A3B3;padding:6px 8px}
 .mc-tools button{all:unset;cursor:pointer;color:#fff;padding:6px 8px;border-radius:4px}
 .mc-tools button:hover{background:#2D3B4A}
-.mc-tools [data-a="drag"]{cursor:grab}
+.mc-tools button:focus-visible{outline:2px solid white;outline-offset:-2px}
+.mc-tools button:disabled{opacity:.42;cursor:default}
+.mc-tools [data-a="drag"]{cursor:grab;touch-action:none;user-select:none}
+body.mc-dragging .mc-tools,body.mc-moving .mc-tools{pointer-events:none}
+body.mc-moving,body.mc-moving *{cursor:grabbing!important;user-select:none!important}
 `;
 
 function buildCanvas() {
@@ -265,12 +314,17 @@ function buildCanvas() {
   const html = MC.renderPage(doc, pageStyles(), { edit: true, head: `${csp}<base href="/work/">\n<style>${OVERLAY}</style>\n` });
   frame.onload = () => {
     cdoc = frame.contentDocument;
+    // In a narrow canvas the standard template stacks its whole menu above the guide.
+    // Start editing at the page header; the template's Menu button can reopen the TOC.
+    const menuToggle = cdoc.getElementById('nav-hide');
+    if (menuToggle && frame.clientWidth <= 960) menuToggle.checked = true;
     const tools = cdoc.createElement('div');
     tools.className = 'mc-tools';
-    tools.innerHTML = '<span></span><button data-a="drag" draggable="true" title="Drag to move">&#10303; Move</button>' +
-      '<button data-a="up" title="Move up">&#8593;</button><button data-a="down" title="Move down">&#8595;</button>' +
-      '<button data-a="parent" title="Select the surrounding block">&#8613;</button>' +
-      '<button data-a="dup" title="Duplicate">&#10697;</button><button data-a="del" title="Delete (Del)">&#10005;</button>';
+    tools.innerHTML = '<span></span><button data-a="add" title="Add a block here">+ Add</button>' +
+      '<button data-a="drag" title="Drag to move or click to choose a destination">&#10303; Move&hellip;</button>' +
+      '<button data-a="up" aria-label="Move up" title="Move up">&#8593;</button><button data-a="down" aria-label="Move down" title="Move down">&#8595;</button>' +
+      '<button data-a="parent" aria-label="Select parent" title="Select the surrounding block">&#8613;</button>' +
+      '<button data-a="dup" aria-label="Duplicate" title="Duplicate">&#10697;</button><button data-a="del" aria-label="Delete" title="Delete (Del)">&#10005;</button>';
     const line = cdoc.createElement('div');
     line.className = 'mc-drop';
     cdoc.body.append(tools, line);
@@ -294,28 +348,47 @@ function render() {
 }
 
 function afterRender() {
-  const manual = doc.layout === 'manual';
-  $('#palette [data-add="topology"]').hidden = !manual;
-  $('#palette [data-add="part"]').lastChild.textContent = manual ? 'Chapter' : 'Part';
+  refreshSectionPicker();
   markSelection();
   if (pendingFocus) {
-    const { u, f } = pendingFocus;
-    pendingFocus = null;
+    const { u, f, caret, selectText } = pendingFocus;
     // f === '' means "the main text of this block": a body paragraph beats a label or title.
     const el = (f && cdoc.querySelector(`[data-fu="${u}"][data-f="${f}"]`)) ||
       cdoc.querySelector(`[data-u="${u}"][data-f="html"]`) ||
       cdoc.querySelector(`[data-u="${u}"] [data-u][data-f="html"]`) ||
       cdoc.querySelector(`[data-fu="${u}"]`) || cdoc.querySelector(`[data-u="${u}"] [data-fu]`);
-    if (el) focusEnd(el);
+    if (el) focusFieldAt(el, caret, selectText);
+    pendingFocus = null;
   }
   saveDraft();
 }
 
-function focusEnd(el) {
+function focusFieldAt(el, caret, selectText = false) {
+  for (let ancestor = el.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    if (ancestor.tagName === 'DETAILS' && !ancestor.open) ancestor.open = true;
+  }
   el.focus();
   const r = cdoc.createRange();
   r.selectNodeContents(el);
-  r.collapse(false);
+  if (!selectText) r.collapse(caret === 0);
+  if (caret > 0) {
+    // Merging two blocks leaves the caret where their text joined.
+    const walker = cdoc.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let remaining = caret;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === 3 && remaining <= n.length) {
+        r.setStart(n, remaining);
+        r.collapse(true);
+        break;
+      }
+      if (n.nodeType === 3) remaining -= n.length;
+      else if (n.nodeName === 'BR' && --remaining === 0) {
+        r.setStartAfter(n);
+        r.collapse(true);
+        break;
+      }
+    }
+  }
   const s = cdoc.getSelection();
   s.removeAllRanges();
   s.addRange(r);
@@ -326,6 +399,7 @@ let tocTimer = 0;
 function refreshTocSoon() {
   clearTimeout(tocTimer);
   tocTimer = setTimeout(() => {
+    refreshSectionPicker();
     const nav = cdoc && cdoc.querySelector('nav.toc');
     if (nav) nav.innerHTML = '\n' + MC.renderToc(doc, { edit: true }) + '\n  ';
   }, 300);
@@ -337,6 +411,7 @@ function markSelection() {
   const el = sel && cdoc.querySelector(`[data-u="${sel}"]`);
   if (el) el.setAttribute('data-sel', '');
   else sel = null;
+  updatePalette();
   positionTools();
 }
 
@@ -345,13 +420,18 @@ function positionTools() {
   const tools = cdoc.querySelector('.mc-tools');
   const el = sel && cdoc.querySelector(`[data-u="${sel}"]`);
   if (!el) { tools.style.display = 'none'; return; }
-  const node = nodeOf(sel);
-  tools.firstChild.textContent = NAMES[node.type] || node.type;
+  const f = find(sel);
+  const node = f.node;
+  tools.firstChild.textContent = blockTypeName(node);
+  tools.querySelector('[data-a="up"]').disabled = f.i === 0;
+  tools.querySelector('[data-a="down"]').disabled = f.i === f.arr.length - 1;
+  tools.querySelector('[data-a="parent"]').disabled = !blockParent(sel);
+  tools.querySelector('[data-a="dup"]').disabled = node.type === 'hero';
   tools.style.display = 'flex';
   const r = el.getBoundingClientRect();
   const w = tools.offsetWidth;
   const sx = cdoc.defaultView.scrollX, sy = cdoc.defaultView.scrollY;
-  tools.style.left = Math.max(4, r.right + sx - w) + 'px';
+  tools.style.left = (sx + Math.max(4, Math.min(r.right - w, cdoc.documentElement.clientWidth - w - 4))) + 'px';
   tools.style.top = Math.max(4, r.top + sy - tools.offsetHeight - 6) + 'px';
 }
 
@@ -369,7 +449,6 @@ function syncField(el) {
   if (!node) return;
   const path = el.dataset.f;
   const key = el.dataset.fu + ':' + path;
-  if (textKey !== key) { pushUndo(); textKey = key; }
   let val;
   if (path === 'code') {
     val = el.innerText.replace(/\n$/, '');
@@ -377,42 +456,115 @@ function syncField(el) {
     val = el.textContent.trim() === '' && !el.querySelector('br,img') ? '' : el.innerHTML;
     if (val === '<br>') val = '';
   }
+  if (getPath(node, path) === val) return;
+  beginTextEdit(key);
   setPath(node, path, val);
   refreshTocSoon();
   saveDraft();
 }
 
+// A Range fragment preserves partial links/emphasis when the caret splits an inline field.
+function fieldFragment(field, range, before) {
+  const part = field.ownerDocument.createRange();
+  part.selectNodeContents(field);
+  if (before) part.setEnd(range.startContainer, range.startOffset);
+  else part.setStart(range.endContainer, range.endOffset);
+  const box = field.ownerDocument.createElement('div');
+  box.append(part.cloneContents());
+  return box;
+}
+
 function enterAction(el) {
   const f = find(el.dataset.fu);
-  if (!f) return;
-  const n = f.node;
-  if (!n.type && el.dataset.f === 'html') {            // list item: new item below
-    const it = { html: '', children: [], _u: uid() };
+  const selection = cdoc.getSelection();
+  if (!f || !selection.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  if (!el.contains(range.commonAncestorContainer)) return;
+  // From a section title, continue writing its body without visiting the palette.
+  if (el.dataset.f === 'title' && ['hero', 'part', 'sub', 'extra'].includes(f.node.type)) {
+    const tail = fieldFragment(el, range, false);
+    if (f.node.type === 'hero' && range.collapsed && !tail.textContent) {
+      const lead = cdoc.querySelector('[data-fu="' + f.node._u + '"][data-f="lead"]');
+      if (lead) { focusFieldAt(lead, 0); return; }
+    }
     pushUndo();
-    f.arr.splice(f.i + 1, 0, it);
-    pendingFocus = { u: it._u, f: 'html' };
-    render();
-  } else if ((n.type === 'p' || n.type === 'heading') && el.dataset.f === 'html') {
-    const p = { type: 'p', html: '', _u: uid() };
-    pushUndo();
-    f.arr.splice(f.i + 1, 0, p);
-    sel = p._u;
-    pendingFocus = { u: p._u, f: 'html' };
-    render();
-    showProps();
+    f.node.title = fieldFragment(el, range, true).innerHTML;
+    const children = f.node.children ||= [];
+    let paragraph = children[0];
+    if (tail.textContent || tail.querySelector('br') || paragraph?.type !== 'p' || paragraph.html) {
+      paragraph = { type: 'p', html: tail.innerHTML, _u: uid() };
+      children.unshift(paragraph);
+    }
+    sel = paragraph._u;
+    pendingFocus = { u: sel, f: 'html', caret: 0 };
+    textKey = null;
+    render(); showProps(); return;
   }
+  if (el.dataset.f !== 'html') return;
+  const item = !f.node.type;
+  if (!item && f.node.type !== 'p' && f.node.type !== 'heading') return;
+  if (item && range.collapsed && !el.textContent && !f.node.children?.length && f.i === f.arr.length - 1) {
+    // A second Enter on the last empty bullet continues the enclosing block's body.
+    const list = find(f.owner._u);
+    const next = { type: 'p', html: '', _u: uid() };
+    pushUndo();
+    f.arr.pop();
+    if (f.arr.length) list.arr.splice(list.i + 1, 0, next);
+    else list.arr.splice(list.i, 1, next);
+    sel = next._u;
+    pendingFocus = { u: sel, f: 'html', caret: 0 };
+    textKey = null;
+    render(); showProps(); return;
+  }
+  const left = fieldFragment(el, range, true);
+  const right = fieldFragment(el, range, false);
+  pushUndo();
+  textKey = null;
+  f.node.html = left.textContent || left.querySelector('br') ? left.innerHTML : '';
+  const html = right.textContent || right.querySelector('br') ? right.innerHTML : '';
+  const next = item ? { html, children: [], _u: uid() } : { type: 'p', html, _u: uid() };
+  if (item && html && f.node.children?.length) next.children = f.node.children.splice(0);
+  if (f.node.type === 'p' && f.node.style) next.style = f.node.style;
+  f.arr.splice(f.i + 1, 0, next);
+  sel = item ? f.owner._u : next._u;
+  pendingFocus = { u: next._u, f: 'html', caret: 0 };
+  render();
+  showProps();
 }
 
 function backspaceAction(el, e) {
   const f = find(el.dataset.fu);
-  if (!f || el.dataset.f !== 'html' || f.arr.length < 2) return;
-  if (f.node.type && f.node.type !== 'p') return;
-  e.preventDefault();
-  pushUndo();
-  f.arr.splice(f.i, 1);
-  const prev = f.arr[Math.max(0, f.i - 1)];
-  if (prev && (!prev.type || prev.type === 'p' || prev.type === 'heading')) pendingFocus = { u: prev._u, f: 'html' };
-  if (f.node.type) sel = prev && prev.type ? prev._u : null;
+  const selection = cdoc.getSelection();
+  if (!f || el.dataset.f !== 'html' || !selection.isCollapsed || !selection.rangeCount ||
+      (f.node.type && f.node.type !== 'p')) return;
+  const range = selection.getRangeAt(0);
+  if (!el.contains(range.startContainer)) return;
+  const before = fieldFragment(el, range, true);
+  if (before.textContent || before.querySelector('br')) return;
+
+  const prev = f.arr[f.i - 1];
+  if (prev && (!prev.type || prev.type === 'p' || prev.type === 'heading')) {
+    e.preventDefault();
+    pushUndo();
+    const beforeJoin = cdoc.createElement('div');
+    beforeJoin.innerHTML = MC.cleanInline(prev.html);
+    const caret = beforeJoin.textContent.length + beforeJoin.querySelectorAll('br').length;
+    prev.html = beforeJoin.innerHTML + (el.textContent || el.querySelector('br') ? el.innerHTML : '');
+    if (!prev.type && f.node.children?.length) (prev.children ||= []).push(...f.node.children);
+    f.arr.splice(f.i, 1);
+    sel = prev.type ? prev._u : f.owner._u;
+    pendingFocus = { u: prev._u, f: 'html', caret };
+  } else {
+    // Backspace can remove an empty paragraph, but must keep a list item's nested content.
+    if (el.textContent || f.arr.length < 2 || f.node.children?.length) return;
+    e.preventDefault();
+    pushUndo();
+    f.arr.splice(f.i, 1);
+    const near = f.arr[Math.max(0, f.i - 1)];
+    sel = near.type ? near._u : f.owner._u;
+    pendingFocus = { u: near._u, f: '', caret: prev ? undefined : 0 };
+  }
+  textKey = null;
   render();
   showProps();
 }
@@ -429,13 +581,38 @@ function dragType(e) {
 function dropTarget(e) {
   const type = dragType(e);
   if (!type) return null;
-  const t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
-  const moving = dragInfo && dragInfo.move ? cdoc.querySelector(`[data-u="${dragInfo.move}"]`) : null;
-  let c = t && t.closest('[data-c]');
+  const target = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  const movingUid = dragInfo && dragInfo.move;
+  const moving = movingUid && cdoc.querySelector(`[data-u="${movingUid}"]`);
+  if (!target || moving?.contains(target)) return null;
+
+  // Aim at the edge for a sibling, or at the middle of a container to put
+  // a block inside. Legacy part headers sit outside their child container.
+  const block = target.closest('[data-u]');
+  let c = target.closest('[data-c]');
+  let replaceFigure = null;
+  if (block) {
+    const r = block.getBoundingClientRect();
+    const edge = Math.min(14, r.height / 4);
+    if (e.clientY < r.top + edge || e.clientY > r.bottom - edge) {
+      c = block.parentElement.closest('[data-c]');
+    } else if (!dragInfo && block.dataset.t === 'figure' &&
+               [...e.dataTransfer.items].filter(item => item.kind === 'file').length === 1) {
+      replaceFigure = block;
+    } else if (!c || !block.contains(c)) {
+      const inner = block.querySelector(`[data-c="${block.dataset.u}:children"]`);
+      if (inner) c = inner;
+    }
+  }
   while (c) {
     const info = containerInfo(c);
-    if (info && canDrop(info.kind, type) && !(moving && moving.contains(c))) return { c, info, index: indexAt(c, e.clientY) };
-    c = c.parentElement && c.parentElement.closest('[data-c]');
+    if (info && !moving?.contains(c) && canDrop(info.kind, type, movingUid)) {
+      const index = indexAt(c, e.clientY);
+      const source = movingUid && find(movingUid);
+      if (source && samePosition(source, info.arr, index)) return null;
+      return { c, info, index, replaceFigure };
+    }
+    c = c.parentElement?.closest('[data-c]');
   }
   return null;
 }
@@ -455,21 +632,33 @@ let lastDropC = null;
 function showDrop(t) {
   const line = cdoc.querySelector('.mc-drop');
   const k = blockKids(t.c);
-  const cr = t.c.getBoundingClientRect();
+  const collapsed = t.c.getClientRects().length ? null : t.c.closest('[data-u]');
+  const outlined = t.replaceFigure || collapsed || t.c;
+  const cr = outlined.getBoundingClientRect();
   const sx = cdoc.defaultView.scrollX, sy = cdoc.defaultView.scrollY;
   let y;
-  if (!k.length) y = cr.top + 8;
+  if (t.replaceFigure || collapsed || !k.length) y = cr.bottom - 8;
   else if (t.index < k.length) y = k[t.index].getBoundingClientRect().top - 5;
   else y = k[k.length - 1].getBoundingClientRect().bottom + 5;
+  const neighbor = t.info.arr[t.index];
+  const owner = t.info.u === 'root' ? 'page' : blockTypeName(nodeOf(t.info.u));
+  line.dataset.label = t.replaceFigure ? 'Replace image' :
+    neighbor ? 'Before ' + blockLabel(neighbor) : 'At end of ' + owner;
+  cdoc.body.classList.add('mc-dragging');
   line.style.display = 'block';
   line.style.left = (cr.left + sx + 4) + 'px';
   line.style.width = Math.max(40, cr.width - 8) + 'px';
   line.style.top = (y + sy) + 'px';
-  if (lastDropC !== t.c) { if (lastDropC) lastDropC.classList.remove('mc-drop-c'); t.c.classList.add('mc-drop-c'); lastDropC = t.c; }
+  if (lastDropC !== outlined) {
+    lastDropC?.classList.remove('mc-drop-c');
+    outlined.classList.add('mc-drop-c');
+    lastDropC = outlined;
+  }
 }
 
 function hideDrop() {
   if (!cdoc) return;
+  cdoc.body.classList.remove('mc-dragging');
   cdoc.querySelector('.mc-drop').style.display = 'none';
   if (lastDropC) lastDropC.classList.remove('mc-drop-c');
   lastDropC = null;
@@ -477,39 +666,39 @@ function hideDrop() {
 
 async function doDrop(t, e) {
   const files = e.dataTransfer ? [...e.dataTransfer.files].filter(f => /^image\//.test(f.type)) : [];
-  if (dragInfo && dragInfo.move) {
-    const f = find(dragInfo.move);
-    if (!f) return;
-    pushUndo();
-    let idx = t.index;
-    f.arr.splice(f.i, 1);
-    if (f.arr === t.info.arr && f.i < idx) idx--;
-    t.info.arr.splice(idx, 0, f.node);
-    sel = f.node._u;
-  } else if (dragInfo && dragInfo.add) {
-    const b = createBlock(dragInfo.add);
-    pushUndo();
-    t.info.arr.splice(t.index, 0, b);
-    sel = b._u;
-    pendingFocus = { u: b._u, f: '' };
-  } else if (files.length) {
-    const fig = e.target.closest && e.target.closest('figure[data-u]');
+  if (dragInfo && dragInfo.add) {
+    addBlockAt(dragInfo.add, t.info.arr, t.index);
+    return;
+  }
+  if (files.length) {
+    const originalDoc = doc;
+    const before = t.info.arr[t.index];
+    const figure = t.replaceFigure;
     try {
       status(`Uploading ${files.length} image(s)...`);
       const srcs = [];
       for (const file of files) srcs.push(await upload(file));
+      // Resolve the target again after upload in case another action re-rendered the canvas.
+      const slot = cdoc?.querySelector(`[data-c="${t.c.dataset.c}"]`);
+      const destination = slot && containerInfo(slot);
+      const n = figure && nodeOf(figure.dataset.u);
+      if (doc !== originalDoc || !destination || (figure && !n)) {
+        status('The drop target changed during upload. Drop the image again.', true);
+        return;
+      }
       pushUndo();
-      if (fig && files.length === 1) {
-        const n = nodeOf(fig.dataset.u);
+      if (n) {
         n.src = srcs[0];
         if (!n.alt) n.alt = altFrom(srcs[0]);
         sel = n._u;
       } else {
+        const current = before ? destination.arr.indexOf(before) : -1;
+        const index = current >= 0 ? current : destination.arr.length;
         srcs.forEach((src, i) => {
           const b = createBlock('figure');
           b.src = src;
           b.alt = altFrom(src);
-          t.info.arr.splice(t.index + i, 0, b);
+          destination.arr.splice(index + i, 0, b);
           sel = b._u;
         });
       }
@@ -522,61 +711,287 @@ async function doDrop(t, e) {
 }
 
 async function insertImagesAfterSelection(files) {
+  const page = doc;
+  const anchor = sel;
+  if (!insertionTarget('figure', 'auto', anchor)) {
+    status('Add a part or a page header for the image first.', true);
+    return;
+  }
   try {
     status('Uploading image...');
-    const srcs = [];
-    for (const f of files) srcs.push(await upload(f));
-    pushUndo();
-    srcs.forEach(src => {
+    const figures = [];
+    for (const file of files) {
+      const src = await upload(file);
       const b = createBlock('figure');
       b.src = src;
       b.alt = altFrom(src);
-      insertNear(b);
-    });
-    status(`Added ${srcs.join(', ')}`);
+      figures.push(b);
+    }
+    const target = page === doc && (!anchor || find(anchor)) && insertionTarget('figure', 'auto', anchor);
+    if (!target) { status('The original image location is no longer available.', true); return; }
+    pushUndo();
+    target.blocks.splice(target.index, 0, ...figures);
+    sel = figures[figures.length - 1]._u;
+    textKey = null;
     render();
     showProps();
+    status(`Added ${figures.length === 1 ? 'image' : figures.length + ' images'}.`);
   } catch (err) { status(err.message, true); }
 }
 
-// Insert a block after the selection, or into the selected container, or at the end of the last part.
-function insertNear(b) {
-  let f = sel ? find(sel) : null;
-  while (f) {
-    const n = f.node;
-    const kind = n.type || 'li';
-    if (['part', 'sub', 'extra', 'callout', 'questions', 'hero'].includes(kind) && canDrop(kind, b.type) && f.node._u === sel) {
-      n.children.push(b); sel = b._u; return true;
-    }
-    const parent = f.owner;
-    const pkind = !parent ? 'root' : parent.type || 'li';
-    if (canDrop(pkind, b.type)) { f.arr.splice(f.i + 1, 0, b); sel = b._u; return true; }
-    f = parent ? find(parent._u) : null;
+// Suggested placement keeps a part's completion control at the end.
+function endOfContainer(node, type) {
+  if (!Array.isArray(node.children) || !canDrop(node.type || 'li', type)) return null;
+  let index = node.children.length;
+  if (node.type === 'part' && type !== 'done') {
+    while (index && node.children[index - 1].type === 'done') index--;
   }
-  if (canDrop('root', b.type)) { doc.blocks.push(b); sel = b._u; return true; }
-  const last = [...doc.blocks].reverse().find(x => x.type === 'part');
-  if (last && canDrop('part', b.type)) { last.children.push(b); sel = b._u; return true; }
-  return false;
+  return { blocks: node.children, index, parent: node };
+}
+
+let activeListItem = null;
+function selectedListItem(node) {
+  return node?.type === 'list' && node.items.find(item => item._u === activeListItem);
+}
+
+function insertionTarget(type, mode, anchor) {
+  const selected = anchor && find(anchor);
+  const node = selected && selected.node;
+  if (mode === 'inside') {
+    const parent = selectedListItem(node) || node;
+    return parent && endOfContainer(parent, type);
+  }
+  if (mode === 'auto' && node) {
+    const inside = endOfContainer(node, type);
+    if (inside) return inside;
+  }
+  for (let f = selected; f; f = f.owner && find(f.owner._u)) {
+    const kind = f.owner ? f.owner.type || 'li' : 'root';
+    if (kind !== 'list' && canDrop(kind, type)) {
+      return { blocks: f.arr, index: f.i + (mode === 'before' ? 0 : 1), parent: f.owner };
+    }
+    if (mode !== 'auto') return null;
+  }
+  if (mode !== 'auto') return null;
+  if (canDrop('root', type)) return { blocks: doc.blocks, index: type === 'hero' ? 0 : doc.blocks.length, parent: null };
+  // A new standard guide initially has only a page header.
+  const part = [...doc.blocks].reverse().find(b => b.type === 'part');
+  const parent = part || doc.blocks.find(b => b.type === 'hero');
+  return parent && endOfContainer(parent, type);
 }
 
 /* ---- block actions ---- */
 
+function blockTypeName(node) {
+  if (!node?.type) return 'List item';
+  if (node.type === 'part' && doc.layout === 'manual') return 'Chapter';
+  return NAMES[node.type] || node.type;
+}
+
+function blockLabel(node) {
+  const name = blockTypeName(node);
+  const title = MC.plain(node.title || node.html || node.label || node.caption || node.alt || '');
+  return title ? `${name} · ${title.length > 40 ? title.slice(0, 39) + '…' : title}` : name;
+}
+
+// Index refers to the destination before removing the source.
+function samePosition(source, dest, index) {
+  return source.arr === dest && (index === source.i || index === source.i + 1);
+}
+
+function moveBlock(source, dest, index) {
+  if (samePosition(source, dest, index)) return;
+  pushUndo();
+  textKey = null;
+  source.arr.splice(source.i, 1);
+  if (source.arr === dest && source.i < index) index--;
+  dest.splice(index, 0, source.node);
+  sel = source.node._u;
+  render();
+  showProps();
+  cdoc.querySelector(`[data-u="${sel}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  positionTools();
+  status(`Moved ${blockLabel(source.node)}.`);
+}
+
+function openMoveDialog(source) {
+  const dialog = $('#dlg-move');
+  const containers = $('#move-container');
+  const positions = $('#move-position');
+  const apply = $('#move-apply');
+  const moving = cdoc.querySelector(`[data-u="${source.node._u}"]`);
+  if (!moving) return;
+
+  // Use the template's actual editable slots, including list item children.
+  const destinations = [];
+  const paths = new Map();
+  containers.replaceChildren();
+  for (const slot of cdoc.querySelectorAll('[data-c]')) {
+    if (moving.contains(slot)) continue;
+    const info = containerInfo(slot);
+    if (!info) continue;
+    const parentPath = paths.get(slot.parentElement.closest('[data-c]'));
+    const name = info.u === 'root' ? 'Page' : blockLabel(nodeOf(info.u));
+    const path = parentPath ? `${parentPath} › ${name}` : name;
+    paths.set(slot, path);
+    if (!canDrop(info.kind, source.node.type, source.node._u)) continue;
+    const option = new Option(path, String(destinations.length));
+    containers.add(option);
+    if (info.arr === source.arr) option.selected = true;
+    destinations.push(info);
+  }
+  if (!destinations.length) { status('There is no destination for this block.', true); return; }
+
+  const destination = () => destinations[Number(containers.value)].arr;
+  function showPositions() {
+    const arr = destination();
+    positions.replaceChildren(new Option('At the start', '0'));
+    arr.forEach((child, i) => {
+      if (child !== source.node) positions.add(new Option('After ' + blockLabel(child), String(i + 1)));
+    });
+    if (arr === source.arr) positions.value = String(source.i);
+    else positions.selectedIndex = positions.options.length - 1;
+    apply.disabled = samePosition(source, arr, Number(positions.value));
+  }
+  containers.onchange = showPositions;
+  positions.onchange = () => { apply.disabled = samePosition(source, destination(), Number(positions.value)); };
+  apply.onclick = () => {
+    dialog.close();
+    moveBlock(source, destination(), Number(positions.value));
+    cdoc.querySelector('.mc-tools [data-a="drag"]')?.focus({ preventScroll: true });
+  };
+  $('#move-title').textContent = 'Move ' + blockLabel(source.node);
+  showPositions();
+  dialog.showModal();
+  containers.focus();
+}
+
 function blockAction(a) {
   const f = sel && find(sel);
   if (!f) return;
+  if (a === 'add') {
+    if ($('#palette').hidden) $('#toggle-palette').click();
+    const search = $('#insert-filter');
+    search.focus();
+    search.select();
+    return;
+  }
+  if (a === 'drag') { openMoveDialog(f); return; }
   if (a === 'parent') { const p = blockParent(sel); select(p ? p._u : null); return; }
+  if (a === 'up' || a === 'down') {
+    const offset = a === 'up' ? -1 : 1;
+    if (f.i + offset < 0 || f.i + offset >= f.arr.length) return;
+    const fromPanel = document.activeElement?.closest('#props');
+    moveBlock(f, f.arr, a === 'up' ? f.i - 1 : f.i + 2);
+    const buttons = fromPanel ? $('#props') : cdoc.querySelector('.mc-tools');
+    const attr = fromPanel ? 'data-act' : 'data-a';
+    const button = buttons.querySelector(`[${attr}="${a}"]`);
+    (button.disabled ? buttons.querySelector(`[${attr}="drag"]`) : button).focus({ preventScroll: true });
+    return;
+  }
+  if (a !== 'del' && (a !== 'dup' || f.node.type === 'hero')) return;
   pushUndo();
   textKey = null;
-  if (a === 'up' && f.i > 0) { f.arr.splice(f.i - 1, 0, f.arr.splice(f.i, 1)[0]); }
-  else if (a === 'down' && f.i < f.arr.length - 1) { f.arr.splice(f.i + 1, 0, f.arr.splice(f.i, 1)[0]); }
-  else if (a === 'dup') { const c = cloneBlock(f.node); f.arr.splice(f.i + 1, 0, c); sel = c._u; }
-  else if (a === 'del') {
+  if (a === 'dup') {
+    const copy = cloneBlock(f.node);
+    f.arr.splice(f.i + 1, 0, copy);
+    sel = copy._u;
+  } else {
     f.arr.splice(f.i, 1);
     sel = null;
-    status(`Deleted ${NAMES[f.node.type] || 'block'}. Ctrl+Z restores it.`);
-  } else { undoStack.pop(); updateUndoButtons(); return; }
+    status(`Deleted ${blockTypeName(f.node)}. Ctrl+Z restores it.`);
+  }
   render();
   showProps();
+}
+
+// Handle block moves with a captured pointer. A short click on the same
+// control opens the destination picker; a drag can scroll within the iframe.
+function wireMoveHandle() {
+  const view = cdoc.defaultView;
+  const handle = cdoc.querySelector('.mc-tools [data-a="drag"]');
+  let pointer = null;
+  let suppressClick = false;
+  let scrollFrame = 0;
+
+  function targetAtPointer() {
+    const target = cdoc.elementFromPoint(pointer.x, pointer.y);
+    return target && dropTarget({ target, clientY: pointer.y });
+  }
+  function draw() {
+    const t = targetAtPointer();
+    if (t) showDrop(t); else hideDrop();
+  }
+  function scrollAtEdge() {
+    scrollFrame = 0;
+    if (!pointer?.moving) return;
+    const edge = 48;
+    const distance = pointer.y < edge ? pointer.y - edge : Math.max(0, pointer.y - view.innerHeight + edge);
+    if (!distance) return;
+    const y = view.scrollY;
+    const step = Math.sign(distance) * Math.min(20, Math.ceil(Math.abs(distance) / 3));
+    view.scrollBy({ top: step, behavior: 'instant' });
+    if (view.scrollY !== y) {
+      draw();
+      scrollFrame = view.requestAnimationFrame(scrollAtEdge);
+    }
+  }
+  function finish(commit) {
+    if (!pointer) return;
+    const { id, moving, u } = pointer;
+    const destination = moving && commit ? targetAtPointer() : null;
+    pointer = null;
+    if (scrollFrame) view.cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+    if (!moving) return;
+    suppressClick = true;
+    dragInfo = null;
+    cdoc.body.classList.remove('mc-moving');
+    hideDrop();
+    const source = find(u);
+    if (source && destination) moveBlock(source, destination.info.arr, destination.index);
+  }
+  cdoc.addEventListener('pointerdown', () => { suppressClick = false; }, true);
+  handle.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || !sel) return;
+    pointer = { id: e.pointerId, u: sel, x: e.clientX, y: e.clientY, moving: false };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (pointer?.id !== e.pointerId) return;
+    if (!pointer.moving) {
+      if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) < 6) return;
+      pointer.moving = true;
+      dragInfo = { move: pointer.u };
+      cdoc.body.classList.add('mc-moving');
+    }
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    draw();
+    if (!scrollFrame) scrollFrame = view.requestAnimationFrame(scrollAtEdge);
+  });
+  handle.addEventListener('pointerup', e => {
+    if (pointer?.id !== e.pointerId) return;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    finish(true);
+  });
+  handle.addEventListener('lostpointercapture', () => finish(false));
+  handle.addEventListener('pointercancel', () => finish(false));
+  cdoc.addEventListener('keydown', e => {
+    if (pointer?.moving && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      finish(false);
+    }
+  }, true);
+  cdoc.addEventListener('click', e => {
+    if (!suppressClick || !e.detail) return;
+    suppressClick = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 }
 
 /* ---- canvas events ---- */
@@ -595,7 +1010,10 @@ function wireCanvas() {
       const h = a.getAttribute('href') || '';
       if (a.closest('nav.toc') && h.startsWith('#')) {
         const t = cdoc.getElementById(h.slice(1));
-        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (t) {
+          if (t.dataset.u) select(t.dataset.u);
+          t.scrollIntoView({ block: 'start' });
+        }
         return;
       }
     }
@@ -611,6 +1029,11 @@ function wireCanvas() {
     const el = e.target.closest && e.target.closest('[data-f]');
     if (!el) return;
     lastInput = null;                  // the emoji picker now targets the canvas
+    const li = el.closest('[data-li]');
+    const item = li && li.dataset.li;
+    if (item !== activeListItem) { activeListItem = item; updatePalette(); }
+    const u = el.closest('[data-u]')?.dataset.u || null;
+    if (!pendingFocus && u !== sel) select(u);
     const m = /^rows\.(\d+)\.(\d+)$/.exec(el.dataset.f) || /^head\.(\d+)$/.exec(el.dataset.f);
     if (m) lastCell = { u: el.dataset.fu, r: m.length === 3 ? +m[1] : -1, c: +m[m.length - 1] };
   });
@@ -632,7 +1055,8 @@ function wireCanvas() {
       return;
     }
     if (e.key === 'Escape') { el.blur(); return; }
-    if (e.key === 'Enter') {
+    if (mod && k === 'k' && el.dataset.f !== 'code') { e.preventDefault(); format('link'); return; }
+    if (e.key === 'Enter' && !e.isComposing) {
       if (el.dataset.f === 'code') return;
       e.preventDefault();
       if (e.shiftKey && !el.closest('summary')) cdoc.execCommand('insertLineBreak');
@@ -640,28 +1064,14 @@ function wireCanvas() {
       return;
     }
     if (e.key === ' ' && el.closest('summary')) { e.preventDefault(); cdoc.execCommand('insertText', false, ' '); return; }
-    if (e.key === 'Backspace' && el.textContent === '') backspaceAction(el, e);
+    if (e.key === 'Backspace') backspaceAction(el, e);
   });
 
-  cdoc.addEventListener('paste', e => {
-    const files = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\//.test(f.type));
-    if (files.length) { e.preventDefault(); insertImagesAfterSelection(files); return; }
-    const el = e.target.closest && e.target.closest('[data-f]');
-    if (!el) return;
-    e.preventDefault();
-    cdoc.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-  });
+  cdoc.addEventListener('copy', copyLinkedText);
+  cdoc.addEventListener('cut', copyLinkedText);
+  cdoc.addEventListener('paste', pasteIntoCanvas);
 
-  cdoc.addEventListener('dragstart', e => {
-    const h = e.target.closest && e.target.closest('[data-a="drag"]');
-    if (!h || !sel) return;
-    dragInfo = { move: sel };
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', 'myconverter-block');
-    const el = cdoc.querySelector(`[data-u="${sel}"]`);
-    if (el) e.dataTransfer.setDragImage(el, 16, 16);
-  });
-  cdoc.addEventListener('dragend', () => { dragInfo = null; hideDrop(); });
+  wireMoveHandle();
   cdoc.addEventListener('dragover', e => {
     const t = dropTarget(e);
     if (!t) {
@@ -686,14 +1096,227 @@ function wireCanvas() {
 
 /* ---------------------------------------------------------------- formatting toolbar */
 
+function inlineLink(href, content) {
+  const external = /^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<a href="${MC.attr(href)}"${external}>${content}</a>`;
+}
+
+// Clipboard HTML often contains an entire document (Word, websites, or another guide).
+// Parse it in an inert template and rebuild just the inline tags supported by the canvas.
+function pastedInline(html) {
+  const source = document.createElement('template');
+  source.innerHTML = html;
+  const blockTags = new Set('p div li ul ol section article header footer blockquote pre h1 h2 h3 h4 h5 h6 tr'.split(' '));
+  const inlineTags = new Set('strong b em i u s code kbd sub sup'.split(' '));
+  const aliases = { strike: 's', del: 's', ins: 'u' };
+
+  function content(parent) {
+    let result = '';
+    let afterBlock = false;
+    for (const node of parent.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.data.replace(/\s+/g, ' ');
+        if (afterBlock && !text.trim()) continue;
+        if (afterBlock && !result.endsWith('<br>')) result += '<br>';
+        result += MC.esc(text);
+        afterBlock = false;
+        continue;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE || node.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
+      const name = node.localName;
+      if (/^(script|style|template|head|iframe|object|embed|noscript)$/.test(name) || node.hidden) continue;
+      const tag = aliases[name] || name;
+      let inner;
+      if (tag === 'br') inner = '<br>';
+      else if (tag === 'img') inner = MC.esc(node.getAttribute('alt') || '');
+      else {
+        inner = content(node);
+        if (!inner) continue;
+        if (tag === 'a') {
+          const href = MC.linkHref(node.getAttribute('href'));
+          if (href) inner = inlineLink(href, inner);
+        } else if (inlineTags.has(tag)) inner = `<${tag}>${inner}</${tag}>`;
+        else if (tag === 'span' && ['f-body', 'f-cond', 'f-mono'].includes(node.className)) {
+          inner = `<span class="${node.className}">${inner}</span>`;
+        }
+      }
+      if (!inner) continue;
+      if ((afterBlock || blockTags.has(tag)) && result.trim() && !result.endsWith('<br>')) result += '<br>';
+      if (tag === 'td' || tag === 'th') result += result ? ' ' : '';
+      result += inner;
+      afterBlock = blockTags.has(tag);
+    }
+    return result;
+  }
+  return content(source.content);
+}
+
+function pastedText(text) {
+  // Keep the text outside a URL, including sentence punctuation and unbalanced closing parentheses.
+  let html = '', start = 0;
+  for (const match of text.matchAll(/\bhttps?:\/\/[^\s<>"']+/gi)) {
+    let url = match[0].replace(/[.,;:!?]+$/, '');
+    while (url.endsWith(')') && url.split(')').length > url.split('(').length) url = url.slice(0, -1);
+    if (!MC.linkHref(url)) continue;
+    html += MC.esc(text.slice(start, match.index)) + inlineLink(url, MC.esc(url));
+    start = match.index + url.length;
+  }
+  return (html + MC.esc(text.slice(start))).replace(/\r\n?|\n/g, '<br>');
+}
+
+function insertInline(range, html) {
+  const fragment = cdoc.createElement('template');
+  fragment.innerHTML = html; // callers supply only rebuilt inline markup
+  const last = fragment.content.lastChild;
+  if (!last) return;
+  range.deleteContents();
+  const start = range.startContainer;
+  const parent = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
+  const link = parent.closest('a');
+  // Split a link when inserting another inside it. Nested anchors lose their boundaries on HTML reload.
+  if (link && fragment.content.querySelector('a')) {
+    const tail = range.cloneRange();
+    tail.setEnd(link, link.childNodes.length);
+    const right = link.cloneNode(false);
+    right.append(tail.extractContents());
+    if (right.textContent || right.querySelector('br')) link.after(right);
+    range.setStartAfter(link);
+    if (!link.textContent && !link.querySelector('br')) link.remove();
+    range.collapse(true);
+  }
+  range.insertNode(fragment.content);
+  range.setStartAfter(last);
+  range.collapse(true);
+  const selection = cdoc.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function copyLinkedText(e) {
+  const selection = cdoc.getSelection();
+  if (!e.clipboardData || !selection.rangeCount || selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
+  const field = fieldAtSelectionOf(range);
+  if (!field) return;
+  const source = cdoc.createElement('template');
+  source.content.append(range.cloneContents());
+  const node = range.commonAncestorContainer;
+  for (let p = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement; p && p !== field; p = p.parentElement) {
+    const shell = p.cloneNode(false);
+    shell.append(...source.content.childNodes);
+    source.content.append(shell);
+  }
+  // Browsers can absolutize copied links against the canvas's /work/ URL. Keep the guide's original href.
+  if (!source.content.querySelector('a[href]')) return;
+  e.clipboardData.setData('text/html', pastedInline(source.innerHTML));
+  e.clipboardData.setData('text/plain', selection.toString());
+  e.preventDefault();
+  if (e.type === 'cut') {
+    textKey = null;
+    range.deleteContents();
+    syncField(field);
+    textKey = null;
+  }
+}
+
+function pasteIntoCanvas(e) {
+  const data = e.clipboardData;
+  if (!data) return;
+  const el = e.target.closest?.('[data-f]');
+  const text = data.getData('text/plain');
+  const html = data.getData('text/html');
+  const files = [...data.files].filter(f => /^image\//.test(f.type));
+  if (files.length && (!el || !text.trim())) {
+    e.preventDefault(); insertImagesAfterSelection(files); return;
+  }
+  if (!el) return;
+  e.preventDefault();
+  const selection = cdoc.getSelection();
+  if (!selection.rangeCount || !el.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+    status('Click inside one text field to paste.', true); return;
+  }
+  const rich = html && pastedInline(html);
+  if (!rich && !text) return;
+  textKey = null; // Undo a paste independently of surrounding typing.
+  if (el.dataset.f === 'code') {
+    cdoc.execCommand('insertText', false, text || MC.decode(rich.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '')));
+  } else if (!selection.isCollapsed && /^https?:\/\/\S+$/i.test(text.trim()) && MC.linkHref(text)
+      && (!rich || MC.plain(rich) === text.trim())) {
+    cdoc.execCommand('createLink', false, text.trim());
+  } else {
+    insertInline(selection.getRangeAt(0), rich || pastedText(text));
+  }
+  syncField(el);
+  textKey = null;
+}
+
 function fieldAtSelection() {
   if (!cdoc) return null;
   const s = cdoc.getSelection();
   if (!s || !s.rangeCount) return null;
-  const n = s.anchorNode;
-  const el = n && (n.nodeType === 1 ? n : n.parentElement);
-  const f = el && el.closest('[data-f]');
-  return f && f.dataset.f !== 'code' ? f : null;
+  return fieldAtSelectionOf(s.getRangeAt(0));
+}
+
+function editLink(el, range) {
+  const dialog = $('#dlg-link');
+  const address = $('#link-url'), label = $('#link-label');
+  const node = range.commonAncestorContainer;
+  const container = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  let link = container.closest('a[href]');
+  if (!link && !range.collapsed) {
+    link = [...el.querySelectorAll('a[href]')].find(a => range.intersectsNode(a) && range.toString() === a.textContent);
+  }
+  const oldLabel = link ? link.textContent : range.toString();
+  $('#link-heading').textContent = link ? 'Edit link' : 'Insert link';
+  $('#link-remove').hidden = !link;
+  address.value = link ? link.getAttribute('href') : (/^(https?:\/\/|mailto:|#)/i.test(oldLabel) ? oldLabel : '');
+  address.setCustomValidity('');
+  label.value = oldLabel;
+  dialog.returnValue = '';
+  address.oninput = () => address.setCustomValidity('');
+  $('#link-cancel').onclick = () => dialog.close();
+  $('#link-remove').onclick = () => dialog.close('remove');
+  $('#link-form').onsubmit = e => {
+    e.preventDefault();
+    if (!MC.linkHref(address.value)) {
+      address.setCustomValidity('Enter a web address, email link, or relative guide path.');
+      address.reportValidity();
+      return;
+    }
+    dialog.close('apply');
+  };
+  dialog.onclose = () => {
+    dialog.onclose = null;
+    if (!el.isConnected) return;
+    frame.focus();
+    el.focus({ preventScroll: true });
+    const selection = cdoc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (!dialog.returnValue) return;
+    textKey = null;
+    if (dialog.returnValue === 'remove' && link) {
+      unwrap(link);
+    } else {
+      const href = MC.linkHref(address.value);
+      const caption = label.value || href;
+      if (link) {
+        link.setAttribute('href', href);
+        if (caption !== oldLabel) link.textContent = caption;
+        if (/^https?:/i.test(href)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+        else { link.removeAttribute('target'); link.removeAttribute('rel'); }
+      } else if (range.collapsed || caption !== oldLabel) {
+        insertInline(range, inlineLink(href, MC.esc(caption)));
+      } else {
+        cdoc.execCommand('createLink', false, href);
+      }
+    }
+    syncField(el);
+    textKey = null;
+  };
+  dialog.showModal();
+  address.focus();
+  address.select();
 }
 
 function format(cmd) {
@@ -707,32 +1330,8 @@ function format(cmd) {
     if (inCode && el.contains(inCode)) inCode.replaceWith(cdoc.createTextNode(inCode.textContent));
     else if (!s.isCollapsed) cdoc.execCommand('insertHTML', false, '<code>' + MC.esc(s.toString()) + '</code>');
   } else if (cmd === 'link') {
-    const linkOf = n => {
-      const e = n && (n.nodeType === 1 ? n : n.parentElement);
-      const a = e && e.closest('a[href]');
-      return a && el.contains(a) ? a : null;
-    };
-    let link = linkOf(s.anchorNode) || linkOf(s.focusNode);
-    if (!link && !s.isCollapsed) {
-      const r = s.getRangeAt(0);
-      link = [...el.querySelectorAll('a[href]')].find(a => r.intersectsNode(a)) || null;
-    }
-    if (s.isCollapsed && !link) { status('Select the text that should become a link, or click into an existing link.'); return; }
-    const url = window.prompt(link ? 'Link address (clear it to remove the link)' : 'Link address (https://... or #anchor-id)',
-      link ? link.getAttribute('href') : 'https://');
-    if (url === null || /^\s*(javascript|vbscript|data):/i.test(url)) return;
-    if (!url.trim()) {
-      if (link) unwrap(link);
-    } else if (link && (s.isCollapsed || (link.contains(s.anchorNode) && link.contains(s.focusNode)))) {
-      link.setAttribute('href', url.trim());
-    } else {
-      cdoc.execCommand('createLink', false, url.trim());
-    }
-    el.querySelectorAll('a[href]').forEach(a => {
-      const external = /^https?:/i.test(a.getAttribute('href'));
-      if (external && !a.target) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      if (!external && a.target === '_blank') { a.removeAttribute('target'); a.removeAttribute('rel'); }
-    });
+    editLink(el, s.getRangeAt(0).cloneRange());
+    return;
   } else if (cmd === 'clear') {
     if (!s.isCollapsed) cdoc.execCommand('insertText', false, s.toString());
   }
@@ -973,11 +1572,102 @@ const PALETTE = [
   ['Other', [['done', '☑', 'Done box (in a part)'], ['hr', '―', 'Divider'], ['html', '</>', 'Raw HTML']]],
 ];
 
+function updatePalette() {
+  const position = $('#insert-position');
+  if (!position || !doc) return;
+  const node = sel && nodeOf(sel);
+  position.disabled = !node;
+  const item = selectedListItem(node);
+  const inside = position.querySelector('[value="inside"]');
+  inside.disabled = !node || (!Array.isArray(node.children) && !item);
+  inside.textContent = item ? 'Inside list item ' + (node.items.indexOf(item) + 1) : 'Inside selected block';
+  if (!node || (position.value === 'inside' && inside.disabled)) position.value = 'auto';
+  const location = $('#insert-location');
+  location.textContent = node ? blockLabel(node) : 'End of guide';
+  location.title = location.textContent;
+  const filter = $('#insert-filter').value.trim().toLowerCase();
+  let count = 0;
+  $('#palette').querySelectorAll('[data-add]').forEach(button => {
+    const key = button.dataset.add;
+    if (key === 'part') button.querySelector('.item-label').textContent = doc.layout === 'manual' ? 'Chapter' : 'Part';
+    const label = button.querySelector('.item-label').textContent;
+    button.hidden = (key === 'topology' && doc.layout !== 'manual') || !label.toLowerCase().includes(filter);
+    if (button.hidden) return;
+    count++;
+    const target = insertionTarget(button.dataset.type, position.value, sel);
+    button.setAttribute('aria-disabled', String(!target));
+    button.title = target ? `Add ${label} to ${target.parent ? blockLabel(target.parent) : 'page'}`
+      : key === 'hero' && doc.blocks.some(b => b.type === 'hero') ? 'This guide already has a page header.'
+      : (position.value === 'auto' ? 'Add a part to use this component.' : 'Choose another position or drag this component into the guide.');
+  });
+  $('#palette').querySelectorAll('.palette-group').forEach(group => {
+    group.hidden = !group.querySelector('[data-add]:not([hidden])');
+  });
+  $('#insert-empty').hidden = count > 0;
+}
+
+function focusForNewBlock(b) {
+  if (['hero', 'part', 'extra', 'sub'].includes(b.type)) return { u: b._u, f: 'title', selectText: true };
+  if (b.type === 'facts') return { u: b._u, f: 'items.0.label', selectText: true };
+  if (b.type === 'table') return { u: b._u, f: 'head.0', selectText: true };
+  return { u: b._u, f: '' };
+}
+
+function addBlockAt(key, blocks, index) {
+  hideDrop();
+  const b = createBlock(key);
+  pushUndo();
+  blocks.splice(index, 0, b);
+  sel = b._u;
+  pendingFocus = focusForNewBlock(b);
+  textKey = null;
+  if (matchMedia('(max-width: 900px)').matches && !$('#palette').hidden) $('#toggle-palette').click();
+  render();
+  showProps();
+  if (b.type === 'html') {
+    if ($('#props').hidden) $('#toggle-props').click();
+    $('#pf-html').focus();
+  }
+  else if (!cdoc?.querySelector(`[data-fu="${b._u}"], [data-u="${b._u}"] [data-fu]`)) {
+    cdoc?.querySelector(`[data-u="${b._u}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
 function buildPalette() {
   const pal = $('#palette');
-  pal.innerHTML = PALETTE.map(([g, items]) => `<h3>${g}</h3>` + items.map(([k, ic, label]) =>
-    `<div class="item" draggable="true" data-add="${k}" tabindex="0" role="button" title="Drag into the page, or click to insert after the selection"><span class="ic">${ic}</span>${label}</div>`).join('')).join('') +
-    '<p class="hint">Drag a component into the page. Click one to insert it after the selected block. Drop or paste screenshots straight into the page.</p>';
+  pal.innerHTML = '<div class="palette-controls"><h2>Add block</h2>' +
+    '<span id="insert-location"></span><label for="insert-position">Position</label>' +
+    '<select id="insert-position"><option value="auto">Suggested position</option><option value="before">Before selected block</option>' +
+    '<option value="inside">Inside selected block</option><option value="after">After selected block</option></select>' +
+    '<input type="search" id="insert-filter" aria-label="Find a component" placeholder="Find a component…" autocomplete="off"></div>' +
+    PALETTE.map(([g, items]) => `<section class="palette-group"><h3>${g}</h3>` + items.map(([k, ic, label]) =>
+      `<button type="button" class="item" draggable="true" data-add="${k}" data-type="${MC.newBlock(k).type}"><span class="ic" aria-hidden="true">${MC.esc(ic)}</span><span class="item-label">${MC.esc(label)}</span></button>`).join('') + '</section>').join('') +
+    '<p class="hint" id="insert-empty" hidden>No matching components.</p>';
+  $('#insert-position').addEventListener('change', updatePalette);
+  const search = $('#insert-filter');
+  search.addEventListener('input', updatePalette);
+  search.addEventListener('keydown', e => {
+    if (e.isComposing || (e.key !== 'Enter' && e.key !== 'ArrowDown')) return;
+    const matches = pal.querySelectorAll('[data-add]:not([hidden])[aria-disabled="false"]');
+    if (!matches.length) return;
+    e.preventDefault();
+    if (e.key === 'Enter' && matches.length === 1) matches[0].click();
+    else matches[0].focus();
+  });
+
+  function previewInsertion(e) {
+    if (!cdoc || dragInfo) return;
+    const button = e.target.closest('[data-add]');
+    const target = button && insertionTarget(button.dataset.type, $('#insert-position').value, sel);
+    const slot = target && (target.parent ? target.parent._u + ':children' : 'root:blocks');
+    const c = slot && cdoc.querySelector(`[data-c="${slot}"]`);
+    if (c) showDrop({ c, info: containerInfo(c), index: target.index });
+    else hideDrop();
+  }
+  pal.addEventListener('pointerover', previewInsertion);
+  pal.addEventListener('focusin', previewInsertion);
+  pal.addEventListener('pointerleave', () => { if (!dragInfo) hideDrop(); });
+  pal.addEventListener('focusout', () => { if (!dragInfo) hideDrop(); });
   pal.addEventListener('dragstart', e => {
     const it = e.target.closest('[data-add]');
     if (!it) return;
@@ -986,17 +1676,13 @@ function buildPalette() {
     e.dataTransfer.setData('text/plain', 'myconverter-' + it.dataset.add);
   });
   pal.addEventListener('dragend', () => { dragInfo = null; hideDrop(); });
-  const add = it => {
-    const b = createBlock(it.dataset.add);
-    pushUndo();
-    if (!insertNear(b)) { undoStack.pop(); updateUndoButtons(); status(`A ${NAMES[b.type]} cannot go there. Select a part first.`, true); return; }
-    pendingFocus = { u: b._u, f: '' };
-    textKey = null;
-    render();
-    showProps();
-  };
-  pal.addEventListener('click', e => { const it = e.target.closest('[data-add]'); if (it) add(it); });
-  pal.addEventListener('keydown', e => { const it = e.target.closest('[data-add]'); if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); add(it); } });
+  pal.addEventListener('click', e => {
+    const it = e.target.closest('[data-add]');
+    if (!it) return;
+    const target = insertionTarget(it.dataset.type, $('#insert-position').value, sel);
+    if (!target) { status(it.title, true); return; }
+    addBlockAt(it.dataset.add, target.blocks, target.index);
+  });
 }
 
 /* ---------------------------------------------------------------- properties panel */
@@ -1055,9 +1741,13 @@ function showProps() {
   let defs = FIELDS[node.type] || [];
   if (doc.layout === 'manual' && node.type === 'part') defs = [['id', 'Anchor id', 'id'], ['num', 'Chapter label'], ...TOC_TOP];
   if (doc.layout === 'manual' && node.type === 'p') defs = [['style', 'Paragraph style', 'select', [['', 'Body'], ['note', 'Note'], ['lead', 'Lead'], ['links', 'Link group']]]];
-  let html = `<p class="type">${NAMES[node.type] || node.type}</p>` +
-    '<div class="btns"><button data-act="up">&#8593; Up</button><button data-act="down">&#8595; Down</button>' +
-    '<button data-act="parent">&#8613; Parent</button><button data-act="dup">Duplicate</button><button data-act="del" class="danger">Delete</button></div>';
+  const selected = find(sel);
+  let html = `<p class="type">${blockTypeName(node)}</p>` +
+    '<div class="btns"><button data-act="drag">Move to&hellip;</button>' +
+    `<button data-act="up"${selected.i === 0 ? ' disabled' : ''}>&#8593; Up</button>` +
+    `<button data-act="down"${selected.i === selected.arr.length - 1 ? ' disabled' : ''}>&#8595; Down</button>` +
+    `<button data-act="parent"${blockParent(sel) ? '' : ' disabled'}>&#8613; Parent</button>` +
+    `<button data-act="dup"${node.type === 'hero' ? ' disabled' : ''}>Duplicate</button><button data-act="del" class="danger">Delete</button></div>`;
   html += defs.map(([path, label, kind, opts]) => fieldHtml(path, label, kind, opts, getPath(node, path))).join('');
   if (node.type === 'figure') {
     html += '<div class="field"><label for="pf-file">Pick an image file</label><input type="file" id="pf-file" accept="image/png,image/jpeg,image/gif,image/webp"></div>' +
@@ -1083,7 +1773,7 @@ function wireProps() {
     const node = sel ? nodeOf(sel) : doc;
     const path = inp.dataset.p;
     const key = (sel || 'page') + ':prop:' + path;
-    if (textKey !== key) { pushUndo(); textKey = key; }
+    beginTextEdit(key);
     if (path === 'quick.on') {
       doc.quick = inp.checked ? { summary: 'Quick values', rows: [['Item', 'Value']] } : null;
       render(); showProps(); return;
@@ -1098,12 +1788,13 @@ function wireProps() {
   });
   p.addEventListener('change', async e => {
     if (e.target.id !== 'pf-file' || !e.target.files.length) return;
+    const figure = nodeOf(sel);
     try {
       const src = await upload(e.target.files[0]);
-      const n = nodeOf(sel);
+      if (nodeOf(figure._u) !== figure) { status('The selected image was removed during upload.', true); return; }
       pushUndo();
-      n.src = src;
-      if (!n.alt) n.alt = altFrom(src);
+      figure.src = src;
+      if (!figure.alt) figure.alt = altFrom(src);
       render(); showProps();
       status(`Added ${src}`);
     } catch (err) { status(err.message, true); }
@@ -1112,15 +1803,25 @@ function wireProps() {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act;
-    if (['up', 'down', 'parent', 'dup', 'del'].includes(a)) { blockAction(a); return; }
+    if (['drag', 'up', 'down', 'parent', 'dup', 'del'].includes(a)) { blockAction(a); return; }
     const node = sel ? nodeOf(sel) : null;
     pushUndo();
     textKey = null;
-    if (a === 'qrow+') doc.quick.rows.push(['', '']);
+    if (a === 'qrow+') {
+      const index = doc.quick.rows.push(['', '']) - 1;
+      pendingFocus = { u: 'page', f: 'quick.rows.' + index + '.0', caret: 0 };
+    }
     else if (a === 'qrow-') doc.quick.rows.pop();
-    else if (a === 'fact+') node.items.push({ label: 'Label', html: 'Value' });
+    else if (a === 'fact+') {
+      const index = node.items.push({ label: 'Label', html: 'Value' }) - 1;
+      pendingFocus = { u: node._u, f: 'items.' + index + '.label', selectText: true };
+    }
     else if (a === 'fact-') node.items.pop();
-    else if (a === 'item+') node.items.push({ html: '', children: [], _u: uid() });
+    else if (a === 'item+') {
+      const item = { html: '', children: [], _u: uid() };
+      node.items.push(item);
+      pendingFocus = { u: item._u, f: 'html', caret: 0 };
+    }
     else if (node && node.type === 'table') tableAction(node, a);
     render(); showProps();
   });
@@ -1129,9 +1830,16 @@ function wireProps() {
 function tableAction(t, a) {
   const cols = Math.max((t.head || []).length, ...t.rows.map(r => r.length), 1);
   const cell = lastCell && lastCell.u === t._u ? lastCell : { r: t.rows.length - 1, c: cols - 1 };
-  if (a === 'row+') t.rows.splice(cell.r + 1, 0, Array(cols).fill(''));
+  if (a === 'row+') {
+    t.rows.splice(cell.r + 1, 0, Array(cols).fill(''));
+    pendingFocus = { u: t._u, f: 'rows.' + (cell.r + 1) + '.' + cell.c, caret: 0 };
+  }
   else if (a === 'row-' && t.rows.length > 1) t.rows.splice(Math.max(0, cell.r), 1);
-  else if (a === 'col+') { if (t.head.length) t.head.splice(cell.c + 1, 0, ''); t.rows.forEach(r => r.splice(cell.c + 1, 0, '')); }
+  else if (a === 'col+') {
+    if (t.head.length) t.head.splice(cell.c + 1, 0, '');
+    t.rows.forEach(r => r.splice(cell.c + 1, 0, ''));
+    pendingFocus = { u: t._u, f: (cell.r === -1 ? 'head.' : 'rows.' + cell.r + '.') + (cell.c + 1), caret: 0 };
+  }
   else if (a === 'col-' && cols > 1) { if (t.head.length) t.head.splice(cell.c, 1); t.rows.forEach(r => r.splice(cell.c, 1)); }
   else if (a === 'head') t.head = t.head.length ? [] : Array(cols).fill('');
   lastCell = null;
@@ -1139,14 +1847,18 @@ function tableAction(t, a) {
 
 /* ---------------------------------------------------------------- dialogs */
 
-function makeBrowser(box, onFile, onDir) {
+function makeBrowser(box, onFile, onDir, readInput = () => '') {
   let cur = '';
-  async function go(path) {
+  let latest = 0;
+  async function go(path, updateInput = true) {
+    const originalInput = readInput();
+    const request = ++latest;
     const r = await api('/api/ls', { path });
+    if (request !== latest) return;
     if (!r.ok) { status(r.j.error || 'Cannot open folder', true); return; }
     cur = r.j.path;
     const drives = cur === template.drives;
-    onDir(drives ? '' : cur);
+    if (updateInput && readInput() === originalInput) onDir(drives ? '' : cur);
     box.innerHTML = `<div class="cur">${drives ? 'This PC' : MC.esc(cur)}</div>` +
       (r.j.parent ? '<button type="button" class="dir" data-up="1">..</button>' : '') +
       r.j.dirs.map(d => `<button type="button" class="dir" data-d="${MC.attr(d)}">${MC.esc(d)}</button>`).join('') +
@@ -1177,6 +1889,8 @@ function setupDialogs() {
     if (dbl) loadPage(path);
   }, () => {});
   $('#btn-open').onclick = () => {
+    dOpen.querySelector('.dialog-error').hidden = true;
+    const srcPath = guideFile.path;
     $('#open-path').value = srcPath;
     openBrowser.go(srcPath ? dirOf(srcPath) : BROWSE_ROOT);
     dOpen.showModal();
@@ -1186,18 +1900,21 @@ function setupDialogs() {
   $('#open-path').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); loadPage($('#open-path').value); } };
 
   const dExp = $('#dlg-export');
+  const exportPath = $('#exp-path');
   const expBrowser = makeBrowser($('#exp-browser'), (path, name) => {
     if (/\.html?$/i.test(name)) $('#exp-path').value = path;
     else if (/\.md$/i.test(name)) $('#exp-md').value = name;
   }, dir => {
-    const cur = $('#exp-path').value;
-    if (!cur || dirOf(cur) !== dir) $('#exp-path').value = joinPath(dir, 'index.html');
-  });
+    const filename = exportPath.value.split(/[\\/]/).pop();
+    if (dir) exportPath.value = joinPath(dir, /\.html?$/i.test(filename) ? filename : 'index.html');
+  }, () => exportPath.value);
   $('#btn-export').onclick = () => {
+    dExp.querySelector('.dialog-error').hidden = true;
+    const { path: srcPath, mdName } = guideFile;
     const fromMarkdown = /\.md$/i.test(srcPath);
-    $('#exp-path').value = fromMarkdown ? joinPath(dirOf(srcPath), 'index.html') : srcPath;
-    $('#exp-md').value = fromMarkdown ? '' : mdName || (MC.slug(doc.title) || 'index') + '.md';
-    expBrowser.go(srcPath ? dirOf(srcPath) : BROWSE_ROOT);
+    exportPath.value = fromMarkdown ? joinPath(dirOf(srcPath), 'index.html') : srcPath || joinPath(BROWSE_ROOT, 'index.html');
+    $('#exp-md').value = fromMarkdown ? '' : mdName ?? (MC.slug(doc.title) || 'index') + '.md';
+    expBrowser.go(srcPath ? dirOf(srcPath) : BROWSE_ROOT, false);
     dExp.showModal();
   };
   $('#exp-go').onclick = () => expBrowser.go($('#exp-path').value || BROWSE_ROOT);
@@ -1211,9 +1928,10 @@ async function loadPage(path) {
   if (doc) pushUndo();
   doc = r.j.model;
   tag(doc.blocks);
-  srcPath = r.j.path;
-  mdName = doc.layout === 'manual' ? srcPath.split(/[\\/]/).pop().replace(/\.html?$/i, '.md')
-    : r.j.mdFiles.length === 1 ? r.j.mdFiles[0] : '';
+  const srcPath = r.j.path;
+  const mdName = doc.layout === 'manual' ? srcPath.split(/[\\/]/).pop().replace(/\.html?$/i, '.md')
+    : r.j.mdFiles.length === 1 ? r.j.mdFiles[0] : null;
+  guideFile = { path: srcPath, mdName };
   sel = null;
   textKey = null;
   $('#dlg-open').close();
@@ -1234,8 +1952,8 @@ async function exportPage(overwrite) {
     return;
   }
   if (!r.ok) { status(r.j.error || 'Export failed', true); return; }
-  srcPath = r.j.path;
-  mdName = md;
+  guideFile.path = r.j.path;
+  guideFile.mdName = md;
   $('#dlg-export').close();
   updatePath();
   saveDraft();
@@ -1253,8 +1971,70 @@ async function preview() {
 
 function updatePath() {
   const el = $('#doc-path');
-  el.textContent = srcPath || 'Unsaved page';
-  el.title = srcPath;
+  el.textContent = guideFile.path.split(/[\\/]/).pop() || 'Unsaved page';
+  el.title = guideFile.path;
+}
+
+/* ---------------------------------------------------------------- workspace */
+
+function refreshSectionPicker() {
+  const jump = $('#jump-section');
+  const current = jump.value;
+  const options = [new Option('Jump to section…', '')];
+  MC.walk(doc.blocks, block => {
+    if (!['hero', 'part', 'sub', 'extra'].includes(block.type)) return;
+    const label = MC.plain(block.title) || (block.type === 'hero' ? 'Page header' : NAMES[block.type]);
+    const prefix = block.type === 'part' && block.num ? MC.plain(block.num) + ' · ' :
+      (block.type === 'sub' || block.type === 'extra' ? '　' : '');
+    options.push(new Option(prefix + label, block._u));
+  });
+  jump.replaceChildren(...options);
+  if (options.some(o => o.value === current)) jump.value = current;
+}
+
+function setupWorkspace() {
+  const compact = matchMedia('(max-width: 900px)');
+  const formatToggle = $('#toggle-format');
+  formatToggle.addEventListener('mousedown', e => e.preventDefault());
+  formatToggle.onclick = () => formatToggle.setAttribute('aria-expanded', String(formatToggle.getAttribute('aria-expanded') !== 'true'));
+  const names = ['palette', 'props'];
+  function showPanel(name, visible) {
+    $('#' + name).hidden = !visible;
+    $('#workspace').classList.toggle('no-' + name, !visible);
+    $('#toggle-' + name).setAttribute('aria-expanded', String(visible));
+  }
+  function fit() {
+    names.forEach(name => showPanel(name, !compact.matches));
+  }
+  for (const name of names) {
+    $('#toggle-' + name).onclick = () => {
+      const open = $('#' + name).hidden;
+      if (open && compact.matches) showPanel(name === 'props' ? 'palette' : 'props', false);
+      showPanel(name, open);
+    };
+  }
+  // Focus returns to the iframe after adding a block or clicking back into the guide.
+  frame.addEventListener('focus', () => { if (compact.matches) fit(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !compact.matches || document.querySelector('dialog[open]')) return;
+    const name = names.find(n => !$('#' + n).hidden);
+    if (name) { showPanel(name, false); $('#toggle-' + name).focus(); }
+  });
+  compact.addEventListener('change', fit);
+  fit();
+  $('#jump-section').onchange = e => {
+    const target = cdoc?.querySelector(`[data-u="${e.target.value}"]`);
+    if (!target) return;
+    for (let p = target; p; p = p.parentElement) {
+      if (p.tagName === 'DETAILS') p.open = true;
+    }
+    const details = target.querySelector(':scope > details');
+    if (details) details.open = true;
+    select(target.dataset.u);
+    target.scrollIntoView({ block: 'start' });
+    if (compact.matches) fit();
+    e.target.value = '';
+  };
 }
 
 /* ---------------------------------------------------------------- start */
@@ -1278,10 +2058,11 @@ async function start() {
     pushUndo();
     doc = freshManual();
     tag(doc.blocks);
-    srcPath = ''; mdName = ''; sel = null;
+    guideFile = { path: '', mdName: null }; sel = null;
     updatePath(); render(); showProps();
   };
   $('#btn-preview').onclick = preview;
+  setupWorkspace();
   $('#btn-undo').onclick = doUndo;
   $('#btn-redo').onclick = doRedo;
   document.querySelectorAll('.fmt button').forEach(b => {
@@ -1299,7 +2080,7 @@ async function start() {
 
   const draft = loadDraft();
   if (draft) {
-    doc = draft.doc; srcPath = draft.srcPath || ''; mdName = draft.mdName || '';
+    doc = draft.doc; guideFile = { path: draft.srcPath || '', mdName: draft.mdName ?? null };
     status('Restored your last draft.');
   } else {
     doc = freshManual();
@@ -1309,8 +2090,9 @@ async function start() {
   updateUndoButtons();
   buildCanvas();
   showProps();
-  $('#btn-open').click();
+  window.addEventListener('pagehide', () => { if (draftTimer) writeDraft(); });
+  if (!draft) $('#btn-open').click();
 }
 
-start();
+start().catch(error => status(error.message || 'The editor could not start.', true));
 })();

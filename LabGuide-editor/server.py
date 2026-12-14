@@ -30,6 +30,7 @@ STATIC_DIR = APP_DIR / "static"
 TEMPLATE = APP_DIR / "templates" / "base.html"
 STAGING = APP_DIR / "workspace" / "images"   # images dropped into the editor before the first export
 DEFAULT_BROWSE = APP_DIR.parent
+FIELD_MANUAL = APP_DIR.parent / "demolab-manual.html"
 GUIDE_ASSETS = APP_DIR.parent / "guide-assets"
 DRIVES = "::drives"   # pseudo folder above a Windows drive root: lists the local drives
 BLANK_PAGE = {"version": 1, "title": "New lab guide", "description": "", "brand": "", "sideTitle": "", "quick": None,
@@ -69,7 +70,7 @@ def template_css():
 def field_manual():
     """The optional Field Manual starter; the editor still works on regular guides without it."""
     try:
-        manual = mc_parser.parse_page((APP_DIR.parent / "demolab-manual.html").read_text(encoding="utf-8"))
+        manual = mc_parser.parse_page(FIELD_MANUAL.read_text(encoding="utf-8"))
         if manual.get("layout") != "manual":
             return {}
         components = (APP_DIR / "templates" / "manual-components.css").read_text(encoding="utf-8")

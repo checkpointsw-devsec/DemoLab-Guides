@@ -30,9 +30,22 @@ textarea{min-height:160px;font:12px/1.4 ui-monospace,Consolas,monospace}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* top bar */
+.document-bar,.workspace-bar,.file-actions,.document-name{display:flex;align-items:center;gap:8px}
+.document-bar{justify-content:space-between;gap:16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.document-name{min-width:0;align-items:flex-start;flex-direction:column;gap:0}
+.document-name .logo{font-size:16px;font-weight:700;letter-spacing:-.02em}
+#draft-state{font-size:12px;color:var(--muted);margin-right:8px}
+.file-actions{flex-wrap:wrap;justify-content:flex-end}
+.file-actions button{white-space:nowrap}
+.workspace-bar{padding:5px 12px;border-bottom:1px solid var(--rule)}
+.workspace-bar button{font-size:13px;font-weight:600}
+.workspace-bar button[aria-expanded=true]{background:var(--row);border-color:var(--accent)}
+#jump-section{width:auto;max-width:min(38vw,320px);min-width:0;font-size:13px}
+#toggle-props{margin-left:auto}
 .bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--rule)}
 .logo{font-weight:700;margin-right:8px;letter-spacing:.02em}
 .sep{width:1px;height:22px;background:var(--rule);margin:0 4px}
+#toggle-format{display:none}
 .fmt button{min-width:32px;padding:5px 8px}
 .fmt{display:inline-flex;gap:6px;align-items:center}
 #font-pick{width:96px;padding:5px 6px}
@@ -49,19 +62,59 @@ textarea{min-height:160px;font:12px/1.4 ui-monospace,Consolas,monospace}
 .emo-list .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .emo-list .s{font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 .emo-foot{font-size:11px;color:var(--muted);margin:8px 2px 0}
-.path{margin-left:auto;color:var(--muted);font-size:12px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#status{font-size:12px;color:var(--muted);min-width:120px;text-align:right}
+.path{color:var(--muted);font-size:12px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{font-size:12px;color:var(--muted);line-height:1.25;overflow-wrap:anywhere}
 #status.err{color:var(--danger);font-weight:600}
 
 /* three columns */
-.app{flex:1;display:grid;grid-template-columns:220px minmax(0,1fr) 300px;min-height:0}
+.app{--left:220px;--right:280px;position:relative;flex:1;display:grid;grid-template-columns:var(--left) minmax(0,1fr) var(--right);min-height:0}
+.app.no-palette{--left:0px}
+.app.no-props{--right:0px}
+.app .palette{grid-column:1;grid-row:1}
+.app .stage{grid-column:2;grid-row:1}
+.app .props{grid-column:3;grid-row:1}
+.app [hidden]{display:none}
+@media (max-width:900px){
+  .app{display:block}
+  .app .stage{height:100%}
+  .app .palette,.app .props{position:absolute;top:0;bottom:0;z-index:3;width:min(280px,88%);box-shadow:0 6px 20px #0002}
+  .app .palette{left:0}
+  .app .props{right:0}
+  #draft-state{display:none}
+}
+@media (max-width:650px){
+  .document-bar{gap:4px;padding:6px}
+  .document-name{flex:1}
+  .document-name .brand-name{display:none}
+  .file-actions{gap:3px;flex-wrap:nowrap}
+  .file-actions button,.bar button{padding:4px 6px}
+  .document-name .logo{font-size:13px}
+  .path{width:100%;max-width:28vw}
+  .bar{padding:5px 6px}
+  #toggle-format{display:inline-block}
+  #format-tools{order:1;flex:0 0 100%;gap:3px}
+  #toggle-format[aria-expanded=false] + #format-tools{display:none}
+  .workspace-bar{padding:4px 6px;flex-wrap:wrap}
+  #status:not(:empty){order:1;flex-basis:100%}
+  .fmt{flex-wrap:wrap}
+  .sep{display:none}
+}
 .palette,.props{background:var(--panel);overflow-y:auto;padding:12px}
 .palette{border-right:1px solid var(--rule)}
 .props{border-left:1px solid var(--rule)}
 .palette h3,.props h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
 .palette h3:first-child,.props h3:first-child{margin-top:0}
-.item{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:6px;
-  background:var(--panel);cursor:grab;user-select:none}
+.palette-controls{position:sticky;top:-12px;z-index:1;display:grid;grid-template-columns:1fr;gap:4px;
+  background:var(--panel);padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.palette-controls h2{font-size:16px;margin:0}
+#insert-location{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.palette-controls label{font-size:12px;margin-top:3px;color:var(--muted)}
+#insert-filter{width:100%;margin-top:5px;border:1px solid var(--rule);border-radius:6px;padding:5px 8px;background:var(--panel)}
+.palette-group{margin-top:12px}
+.item{display:flex;align-items:center;width:100%;gap:8px;padding:6px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:6px;
+  background:var(--panel);text-align:left;cursor:pointer;user-select:none}
+.item[aria-disabled=true]{color:var(--muted);border-style:dashed}
+.item[aria-disabled=true] .ic{color:inherit}
 .item:hover{border-color:var(--accent);background:var(--row)}
 .item:active{cursor:grabbing}
 .item[hidden]{display:none}
@@ -100,17 +153,23 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 </style>
 </head>
 <body>
-<header class="bar">
-  <span class="logo">DemoLab Guide Editor</span>
-  <button id="btn-new" title="Start an unsaved copy of the Field Manual">New manual</button>
-  <button id="btn-open" title="Edit an existing Field Manual or legacy lab guide">Open&hellip;</button>
-  <button id="btn-export" class="primary" title="Write index.html, the Markdown file and images">Export&hellip;</button>
-  <button id="btn-preview" title="Open the exported page in a new tab">Preview</button>
-  <span class="sep"></span>
+<header class="document-bar">
+  <div class="document-name"><span class="logo"><span class="brand-name">DemoLab </span>Guide Editor</span>
+    <span class="path" id="doc-path">Unsaved page</span></div>
+  <div class="file-actions">
+    <span id="draft-state" title="Browser draft on this computer"></span>
+    <button id="btn-new" title="Start a guide from the template">New guide</button>
+    <button id="btn-open" title="Open an HTML or Markdown guide">Open&hellip;</button>
+    <button id="btn-preview" title="Preview the guide in a new tab">Preview</button>
+    <button id="btn-export" class="primary" title="Write the guide to disk">Export&hellip;</button>
+  </div>
+</header>
+<div class="bar" role="group" aria-label="Editing tools">
   <button id="btn-undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
   <button id="btn-redo" title="Redo (Ctrl+Y)">&#8631; Redo</button>
   <span class="sep"></span>
-  <span class="fmt">
+  <button type="button" id="toggle-format" aria-expanded="false" aria-controls="format-tools">Format</button>
+  <span class="fmt" id="format-tools" role="group" aria-label="Text formatting">
     <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
     <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
     <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
@@ -123,7 +182,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <option value="none">Default (remove font)</option>
     </select>
     <button data-cmd="code" title="Inline code"><code>&lt;/&gt;</code></button>
-    <button data-cmd="link" title="Insert link">Link</button>
+    <button data-cmd="link" title="Insert or edit a link (Ctrl/Cmd+K)">Link</button>
     <button data-cmd="unlink" title="Remove link">Unlink</button>
     <button data-cmd="clear" title="Remove formatting from the selection">Clear</button>
   </span>
@@ -135,21 +194,49 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <p class="emo-foot">Enter inserts the first match, Esc closes. Put a word after status icons, e.g. "&#9989; Done".</p>
     </div>
   </span>
-  <span class="path" id="doc-path">Unsaved page</span>
+</div>
+<div class="workspace-bar" role="group" aria-label="Workspace">
+  <button id="toggle-palette" type="button" aria-controls="palette" aria-expanded="true">Blocks</button>
+  <select id="jump-section" aria-label="Jump to a guide section"><option value="">Jump to section&hellip;</option></select>
   <span id="status" role="status"></span>
-</header>
+  <button id="toggle-props" type="button" aria-controls="props" aria-expanded="true">Properties</button>
+</div>
 
-<div class="app">
+<div class="app" id="workspace">
   <aside class="palette" id="palette" aria-label="Components"></aside>
   <section class="stage"><iframe id="canvas" title="Page canvas"></iframe></section>
   <aside class="props" id="props" aria-label="Properties"></aside>
 </div>
 
+<dialog id="dlg-move" aria-labelledby="move-title">
+  <form method="dialog" class="dlg">
+    <h2 id="move-title">Move block</h2>
+    <div class="field"><label for="move-container">Destination</label><select id="move-container"></select></div>
+    <div class="field"><label for="move-position">Position</label><select id="move-position"></select></div>
+    <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="move-apply">Move here</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-link" aria-labelledby="link-heading">
+  <form class="dlg" id="link-form">
+    <h2 id="link-heading">Insert link</h2>
+    <div class="field"><label for="link-url">Address</label>
+      <input id="link-url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com or ../guide.html" required></div>
+    <div class="field"><label for="link-label">Link text</label>
+      <input id="link-label" type="text" placeholder="Use the address"></div>
+    <div class="actions">
+      <button id="link-remove" type="button" class="danger">Remove link</button>
+      <button id="link-cancel" type="button">Cancel</button>
+      <button type="submit" class="primary">Apply</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dlg-open">
   <form method="dialog" class="dlg" id="form-open">
     <h2>Open a guide</h2>
     <div class="row"><input type="text" id="open-path" placeholder="C:\path\to\folder\index.html" aria-label="Path"><button type="button" id="open-go">Go</button></div>
     <div class="browser" id="open-browser"></div>
+    <p class="dialog-error warn" role="alert" hidden></p>
     <p class="note">Choose an HTML guide or a Markdown (<code>.md</code>) file. Markdown opens as an editable page using the guide template.</p>
     <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="open-load">Load</button></div>
   </form>
@@ -163,6 +250,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
     <div class="field"><label for="exp-md">Markdown file name (same folder, leave empty to skip)</label>
       <input type="text" id="exp-md" placeholder="Lab-Guide.md"></div>
     <div class="browser" id="exp-browser"></div>
+    <p class="dialog-error warn" role="alert" hidden></p>
     <p class="note">Images used by the page are copied into the <code>images</code> subfolder next to the HTML file. You are asked before an existing file is replaced.</p>
     <div class="actions"><button value="cancel">Cancel</button><button type="button" class="primary" id="exp-do">Export</button></div>
   </form>
