@@ -1,3 +1,4 @@
+---
 - name: SD-WAN Policy Pack — objects
   hosts: checkpoint_mgmt
   gather_facts: false
@@ -6,372 +7,95 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
+    - vars/checkpoint.yml
+    - vars/objects.yml
 
-  vars:
-    n: "{{ resource_name_map }}"
-    ansible_network_os: check_point.mgmt.checkpoint
-    
-    ansible_httpapi_use_ssl: true
-    ansible_checkpoint_validate_certs: false
-    ansible_httpapi_validate_certs: false
+  # Publish on the same connection that wrote each object. This lets the
+  # next AWX job use the object even if the HTTPAPI session changes.
+  module_defaults:
+    check_point.mgmt.cp_mgmt_service_tcp:
+      state: present
+      auto_publish_session: true
+      wait_for_task: true
+    check_point.mgmt.cp_mgmt_host:
+      state: present
+      auto_publish_session: true
+      wait_for_task: true
+    check_point.mgmt.cp_mgmt_network:
+      state: present
+      auto_publish_session: true
+      wait_for_task: true
+    check_point.mgmt.cp_mgmt_dns_domain:
+      state: present
+      auto_publish_session: true
+      wait_for_task: true
 
-    ansible_user: ""
-    ansible_password: ""
-    ansible_checkpoint_use_api_key: true
-    ansible_api_key: "{{ vault_checkpoint_api_key }}"
-    ansible_checkpoint_domain: "{{ checkpoint_cloud_mgmt_id }}"
-
-    checkpoint_network_objects:
-      - name: "{{ n.net_ISP1_DC1_v4 }}"
-        subnet: "{{ n.net_ISP1_DC1_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP1_DC1_v6 }}"
-        subnet: "{{ n.net_ISP1_DC1_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP2_DC1_v4 }}"
-        subnet: "{{ n.net_ISP2_DC1_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP2_DC1_v6 }}"
-        subnet: "{{ n.net_ISP2_DC1_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP1_DC2_v4 }}"
-        subnet: "{{ n.net_ISP1_DC2_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP1_DC2_v6 }}"
-        subnet: "{{ n.net_ISP1_DC2_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP2_DC2_v4 }}"
-        subnet: "{{ n.net_ISP2_DC2_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP2_DC2_v6 }}"
-        subnet: "{{ n.net_ISP2_DC2_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP1_branch1_v4 }}"
-        subnet: "{{ n.net_ISP1_branch1_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP1_branch1_v6 }}"
-        subnet: "{{ n.net_ISP1_branch1_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP2_branch1_v4 }}"
-        subnet: "{{ n.net_ISP2_branch1_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP2_branch1_v6 }}"
-        subnet: "{{ n.net_ISP2_branch1_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP1_branch2_v4 }}"
-        subnet: "{{ n.net_ISP1_branch2_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP1_branch2_v6 }}"
-        subnet: "{{ n.net_ISP1_branch2_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_ISP2_branch2_v4 }}"
-        subnet: "{{ n.net_ISP2_branch2_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_ISP2_branch2_v6 }}"
-        subnet: "{{ n.net_ISP2_branch2_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_branch1_v4 }}"
-        subnet: "{{ n.net_branch1_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_branch1_v6 }}"
-        subnet: "{{ n.net_branch1_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_branch1_v4_AI }}"
-        subnet: "{{ n.net_branch1_ipv4_AI }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_branch1_v6_AI }}"
-        subnet: "{{ n.net_branch1_ipv6_AI }}"
-        mask_length: 64
-        ip_version: 6
-      
-      - name: "{{ n.net_branch2_v4 }}"
-        subnet: "{{ n.net_branch2_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_branch2_v6 }}"
-        subnet: "{{ n.net_branch2_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-      - name: "{{ n.net_datacenter_v4 }}"
-        subnet: "{{ n.net_datacenter_ipv4 }}"
-        mask_length: 24
-        ip_version: 4
-
-      - name: "{{ n.net_datacenter_v6 }}"
-        subnet: "{{ n.net_datacenter_ipv6 }}"
-        mask_length: 64
-        ip_version: 6
-
-    checkpoint_host_objects:
-      - name: "{{ n['host_hq_win10-v4'] }}"
-        ip_address: "{{ n.host_hq_win10_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_hq_win10-v6'] }}"
-        ip_address: "{{ n['host_hq-win10_ipv6'] }}"
-        ip_version: 6
-
-      - name: "{{ n['host_hq_winDC-v4'] }}"
-        ip_address: "{{ n.host_hq_winDC_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_hq_winDC-v6'] }}"
-        ip_address: "{{ n['host_hq-winDC_ipv6'] }}"
-        ip_version: 6
-
-      - name: "{{ n['host_hq_lnx-v4'] }}"
-        ip_address: "{{ n.host_hq_lnx_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_hq_lnx-v6'] }}"
-        ip_address: "{{ n['host_hq-lnx_ipv6'] }}"
-        ip_version: 6
-
-      - name: "{{ n['host_gw_back_int-v4'] }}"
-        ip_address: "{{ n.host_gw_back_int_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_gw_back_int-v6'] }}"
-        ip_address: "{{ n.host_gw_back_int_ipv6 }}"
-        ip_version: 6
-
-      - name: "{{ n['host_Branch1_lnx-v4'] }}"
-        ip_address: "{{ n.host_Branch1_lnx_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_Branch1_lnx0-v6'] }}"
-        ip_address: "{{ n.host_Branch1_lnx_ipv6 }}"
-        ip_version: 6
-
-      - name: "{{ n['host_Branch1_win10-v4'] }}"
-        ip_address: "{{ n.host_Branch1_win10_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_Branch1_win10-v6'] }}"
-        ip_address: "{{ n.host_Branch1_win10_ipv6 }}"
-        ip_version: 6
-
-      - name: "{{ n['host_Branch2_lnx-v4'] }}"
-        ip_address: "{{ n.host_Branch2_lnx_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_Branch2_lnx0-v6'] }}"
-        ip_address: "{{ n.host_Branch2_lnx_ipv6 }}"
-        ip_version: 6
-
-      - name: "{{ n['host_Branch2_win10-v4'] }}"
-        ip_address: "{{ n.host_Branch2_win10_ipv4 }}"
-        ip_version: 4
-
-      - name: "{{ n['host_Branch2_win10-v6'] }}"
-        ip_address: "{{ n.host_Branch2_win10_ipv6 }}"
-        ip_version: 6
+  pre_tasks:
+    - name: Validate the object catalog before publishing changes
+      vars:
+        address_objects: "{{ checkpoint_host_objects + checkpoint_network_objects }}"
+        object_names: >-
+          {{ ((address_objects + checkpoint_isp_hosts) | map(attribute='name') | list)
+             + checkpoint_dns_domains }}
+      ansible.builtin.assert:
+        that:
+          - address_objects | map(attribute='ip_version') | difference([4, 6]) | length == 0
+          - object_names | map('trim') | reject('equalto', '') | unique | length == object_names | length
+        fail_msg: Object names must be distinct and nonempty. Use numeric ip_version 4 or 6.
 
   tasks:
-
-    # ------------------------------------------------------------------
-    # Service objects
-    # ------------------------------------------------------------------
-
     - name: Create TCP service — {{ n.service_tcp_gaiawebui }}
       check_point.mgmt.cp_mgmt_service_tcp:
         name: "{{ n.service_tcp_gaiawebui }}"
         port: "{{ n.service_gaiawebui_port }}"
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
 
-    # ------------------------------------------------------------------
-    # ISP Host objects (prepared on Mgmt Server)
-    # ------------------------------------------------------------------
-    - name: Create ISP1 host with multiple interfaces
+    - name: Create ISP hosts with multiple interfaces
       check_point.mgmt.cp_mgmt_host:
-        name: "{{ n.host_isp1_gw }}"
-        ip_address: 10.160.11.254
-        interfaces:
-          - name: eth0
-            subnet4: 10.160.11.254
-            mask_length4: 32
-          - name: eth1
-            subnet4: 10.160.21.254
-            mask_length4: 32
-          - name: eth2
-            subnet4: 10.160.31.254
-            mask_length4: 32
-          - name: eth3
-            subnet4: 10.160.41.254
-            mask_length4: 32
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
+        name: "{{ isp.name }}"
+        ip_address: "{{ isp.interfaces[0].subnet4 }}"
+        interfaces: "{{ isp.interfaces }}"
+      loop: "{{ checkpoint_isp_hosts }}"
+      loop_control:
+        loop_var: isp
+        label: "{{ isp.name }}"
 
-    - name: Create ISP2 host with multiple interfaces
-      check_point.mgmt.cp_mgmt_host:
-        name: "{{ n.host_isp2_gw }}"
-        ip_address: 10.160.12.254
-        interfaces:
-          - name: eth0
-            subnet4: 10.160.12.254
-            mask_length4: 32
-          - name: eth1
-            subnet4: 10.160.22.254
-            mask_length4: 32
-          - name: eth2
-            subnet4: 10.160.32.254
-            mask_length4: 32
-          - name: eth3
-            subnet4: 10.160.42.254
-            mask_length4: 32
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-
-    # ------------------------------------------------------------------
-    # Host objects
-    # ------------------------------------------------------------------
-
-    - name: Create IPv4 host objects
+    - name: Create IPv4 and IPv6 hosts
       check_point.mgmt.cp_mgmt_host:
         name: "{{ hostobj.name }}"
-        ipv4_address: "{{ hostobj.ip_address }}"
+        ipv4_address: "{{ hostobj.ip_address if hostobj.ip_version == 4 else omit }}"
+        ipv6_address: "{{ hostobj.ip_address if hostobj.ip_version == 6 else omit }}"
         color: "{{ n.color_black }}"
         nat_settings:
           auto_rule: "{{ n.val_false }}"
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: "{{ n.val_false }}"
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-      register: ipv4_host_writes
-      loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 4) | list }}"
+      loop: "{{ checkpoint_host_objects | sort(attribute='ip_version') }}"
       loop_control:
         loop_var: hostobj
         label: "{{ hostobj.name }}"
 
-    - name: Create IPv6 host objects
-      check_point.mgmt.cp_mgmt_host:
-        name: "{{ hostobj.name }}"
-        ipv6_address: "{{ hostobj.ip_address }}"
-        color: "{{ n.color_black }}"
-        nat_settings:
-          auto_rule: "{{ n.val_false }}"
-        ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-      loop: "{{ checkpoint_host_objects | selectattr('ip_version', 'equalto', 6) | list }}"
-      loop_control:
-        loop_var: hostobj
-        label: "{{ hostobj.name }}"
-     
-    # ------------------------------------------------------------------
-    # Network objects
-    # ------------------------------------------------------------------
-
-    - name: Create IPv4 network objects
+    - name: Create IPv4 and IPv6 networks
       check_point.mgmt.cp_mgmt_network:
         name: "{{ netobj.name }}"
-        subnet: "{{ netobj.subnet }}"
-        mask_length: "{{ netobj.mask_length }}"
+        subnet: "{{ netobj.subnet if netobj.ip_version == 4 else omit }}"
+        mask_length: "{{ netobj.mask_length if netobj.ip_version == 4 else omit }}"
+        subnet6: "{{ netobj.subnet if netobj.ip_version == 6 else omit }}"
+        mask_length6: "{{ netobj.mask_length if netobj.ip_version == 6 else omit }}"
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-      loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 4) | list }}"
+      loop: "{{ checkpoint_network_objects | sort(attribute='ip_version') }}"
       loop_control:
         loop_var: netobj
         label: "{{ netobj.name }}"
 
-    - name: Create IPv6 network objects
-      check_point.mgmt.cp_mgmt_network:
-        name: "{{ netobj.name }}"
-        subnet6: "{{ netobj.subnet }}"
-        mask_length6: "{{ netobj.mask_length }}"
+    - name: Create DNS domains
+      check_point.mgmt.cp_mgmt_dns_domain:
+        name: "{{ domain_name }}"
+        is_sub_domain: "{{ n.val_true }}"
         ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: false
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-      loop: "{{ checkpoint_network_objects | selectattr('ip_version', 'equalto', 6) | list }}"
+        ignore_errors: "{{ n.val_false }}"
+      loop: "{{ checkpoint_dns_domains }}"
       loop_control:
-        loop_var: netobj
-        label: "{{ netobj.name }}"
-
-    # ------------------------------------------------------------------
-    # DNS domain objects
-    # ------------------------------------------------------------------
-
-    - name: Create DNS domain — {{ n.testDomain_object }}
-      check_point.mgmt.cp_mgmt_dns_domain:
-        name: "{{ n.testDomain_object }}"
-        is_sub_domain: "{{ n.val_true }}"
-        ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-
-    - name: Create DNS domain paolo — {{ n.testDomain_object1 }}
-      check_point.mgmt.cp_mgmt_dns_domain:
-        name: "{{ n.testDomain_object1 }}"
-        is_sub_domain: "{{ n.val_true }}"
-        ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
-        state: present
-        auto_publish_session: true
-        wait_for_task: true
-
-    # ------------------------------------------------------------------
-    # Publish
-    # ------------------------------------------------------------------
-
-#    - name: Publish session
-#      check_point.mgmt.cp_mgmt_publish:
-#        wait_for_task: true
-        
-
-
+        loop_var: domain_name

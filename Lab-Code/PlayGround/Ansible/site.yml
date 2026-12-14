@@ -1,0 +1,8 @@
+---
+# Run sequentially against the same management domain. Each play publishes
+# before the next play consumes the objects or updates another policy.
+- ansible.builtin.import_playbook: objects.yml
+- ansible.builtin.import_playbook: vpn_star_community.yml
+- ansible.builtin.import_playbook: rules_branch.yml
+- ansible.builtin.import_playbook: rules_dc.yml
+- ansible.builtin.import_playbook: https_inspection_rules.yml

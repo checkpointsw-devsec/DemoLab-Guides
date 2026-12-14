@@ -7,20 +7,7 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
-
-  vars:
-    n: "{{ resource_name_map }}"
-
-    ansible_network_os: check_point.mgmt.checkpoint
-    ansible_httpapi_use_ssl: true
-    ansible_checkpoint_validate_certs: false
-    ansible_httpapi_validate_certs: false
-
-    ansible_user: ""
-    ansible_password: ""
-    ansible_checkpoint_use_api_key: true
-    ansible_api_key: "{{ vault_checkpoint_api_key }}"
-    ansible_checkpoint_domain: "{{ checkpoint_cloud_mgmt_id }}"
+    - vars/checkpoint.yml
 
   tasks:
 
@@ -41,8 +28,5 @@
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
-        wait_for_task: true
-
-    - name: Publish VPN community changes
-      check_point.mgmt.cp_mgmt_publish:
+        auto_publish_session: true
         wait_for_task: true

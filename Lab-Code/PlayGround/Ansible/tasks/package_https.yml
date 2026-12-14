@@ -1,11 +1,4 @@
 ---
-- name: Check that the branch and DC use distinct HTTPS layer names
-  ansible.builtin.assert:
-    that:
-      - branch_https_package | trim | lower != dc_https_package | trim | lower
-      - outbound_https_layer | trim | length > 0
-    fail_msg: Set branch_https_package and dc_https_package to distinct, nonempty layer names.
-
 - name: Create dedicated outbound HTTPS inspection layer — {{ outbound_https_layer }}
   check_point.mgmt.cp_mgmt_https_layer:
     name: "{{ outbound_https_layer }}"

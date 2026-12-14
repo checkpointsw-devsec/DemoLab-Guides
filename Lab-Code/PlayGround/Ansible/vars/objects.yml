@@ -1,0 +1,205 @@
+---
+checkpoint_network_objects:
+  - name: "{{ n.net_ISP1_DC1_v4 }}"
+    subnet: "{{ n.net_ISP1_DC1_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP1_DC1_v6 }}"
+    subnet: "{{ n.net_ISP1_DC1_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP2_DC1_v4 }}"
+    subnet: "{{ n.net_ISP2_DC1_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP2_DC1_v6 }}"
+    subnet: "{{ n.net_ISP2_DC1_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP1_DC2_v4 }}"
+    subnet: "{{ n.net_ISP1_DC2_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP1_DC2_v6 }}"
+    subnet: "{{ n.net_ISP1_DC2_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP2_DC2_v4 }}"
+    subnet: "{{ n.net_ISP2_DC2_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP2_DC2_v6 }}"
+    subnet: "{{ n.net_ISP2_DC2_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP1_branch1_v4 }}"
+    subnet: "{{ n.net_ISP1_branch1_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP1_branch1_v6 }}"
+    subnet: "{{ n.net_ISP1_branch1_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP2_branch1_v4 }}"
+    subnet: "{{ n.net_ISP2_branch1_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP2_branch1_v6 }}"
+    subnet: "{{ n.net_ISP2_branch1_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP1_branch2_v4 }}"
+    subnet: "{{ n.net_ISP1_branch2_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP1_branch2_v6 }}"
+    subnet: "{{ n.net_ISP1_branch2_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_ISP2_branch2_v4 }}"
+    subnet: "{{ n.net_ISP2_branch2_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_ISP2_branch2_v6 }}"
+    subnet: "{{ n.net_ISP2_branch2_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_branch1_v4 }}"
+    subnet: "{{ n.net_branch1_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_branch1_v6 }}"
+    subnet: "{{ n.net_branch1_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_branch1_v4_AI }}"
+    subnet: "{{ n.net_branch1_ipv4_AI }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_branch1_v6_AI }}"
+    subnet: "{{ n.net_branch1_ipv6_AI }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_branch2_v4 }}"
+    subnet: "{{ n.net_branch2_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_branch2_v6 }}"
+    subnet: "{{ n.net_branch2_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ n.net_datacenter_v4 }}"
+    subnet: "{{ n.net_datacenter_ipv4 }}"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "{{ n.net_datacenter_v6 }}"
+    subnet: "{{ n.net_datacenter_ipv6 }}"
+    mask_length: 64
+    ip_version: 6
+
+checkpoint_host_objects:
+  - name: "{{ n['host_hq_win10-v4'] }}"
+    ip_address: "{{ n.host_hq_win10_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_hq_win10-v6'] }}"
+    ip_address: "{{ n['host_hq-win10_ipv6'] }}"
+    ip_version: 6
+
+  - name: "{{ n['host_hq_winDC-v4'] }}"
+    ip_address: "{{ n.host_hq_winDC_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_hq_winDC-v6'] }}"
+    ip_address: "{{ n['host_hq-winDC_ipv6'] }}"
+    ip_version: 6
+
+  - name: "{{ n['host_hq_lnx-v4'] }}"
+    ip_address: "{{ n.host_hq_lnx_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_hq_lnx-v6'] }}"
+    ip_address: "{{ n['host_hq-lnx_ipv6'] }}"
+    ip_version: 6
+
+  - name: "{{ n['host_gw_back_int-v4'] }}"
+    ip_address: "{{ n.host_gw_back_int_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_gw_back_int-v6'] }}"
+    ip_address: "{{ n.host_gw_back_int_ipv6 }}"
+    ip_version: 6
+
+  - name: "{{ n['host_Branch1_lnx-v4'] }}"
+    ip_address: "{{ n.host_Branch1_lnx_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_Branch1_lnx0-v6'] }}"
+    ip_address: "{{ n.host_Branch1_lnx_ipv6 }}"
+    ip_version: 6
+
+  - name: "{{ n['host_Branch1_win10-v4'] }}"
+    ip_address: "{{ n.host_Branch1_win10_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_Branch1_win10-v6'] }}"
+    ip_address: "{{ n.host_Branch1_win10_ipv6 }}"
+    ip_version: 6
+
+  - name: "{{ n['host_Branch2_lnx-v4'] }}"
+    ip_address: "{{ n.host_Branch2_lnx_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_Branch2_lnx0-v6'] }}"
+    ip_address: "{{ n.host_Branch2_lnx_ipv6 }}"
+    ip_version: 6
+
+  - name: "{{ n['host_Branch2_win10-v4'] }}"
+    ip_address: "{{ n.host_Branch2_win10_ipv4 }}"
+    ip_version: 4
+
+  - name: "{{ n['host_Branch2_win10-v6'] }}"
+    ip_address: "{{ n.host_Branch2_win10_ipv6 }}"
+    ip_version: 6
+
+# The first interface supplies the host's primary IPv4 address.
+checkpoint_isp_hosts:
+  - name: "{{ n.host_isp1_gw }}"
+    interfaces:
+      - {name: eth0, subnet4: 10.160.11.254, mask_length4: 32}
+      - {name: eth1, subnet4: 10.160.21.254, mask_length4: 32}
+      - {name: eth2, subnet4: 10.160.31.254, mask_length4: 32}
+      - {name: eth3, subnet4: 10.160.41.254, mask_length4: 32}
+  - name: "{{ n.host_isp2_gw }}"
+    interfaces:
+      - {name: eth0, subnet4: 10.160.12.254, mask_length4: 32}
+      - {name: eth1, subnet4: 10.160.22.254, mask_length4: 32}
+      - {name: eth2, subnet4: 10.160.32.254, mask_length4: 32}
+      - {name: eth3, subnet4: 10.160.42.254, mask_length4: 32}
+
+checkpoint_dns_domains:
+  - "{{ n.testDomain_object }}"
+  - "{{ n.testDomain_object1 }}"

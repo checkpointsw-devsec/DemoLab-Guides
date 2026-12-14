@@ -1,0 +1,14 @@
+---
+- name: Validate branch and DC package and layer names before modifying the policy
+  ansible.builtin.assert:
+    that:
+      - branch_policy_package_name | trim | length > 0
+      - dc_policy_package_name | trim | length > 0
+      - branch_policy_package_name | trim | lower != dc_policy_package_name | trim | lower
+      - n.layer_branch_policy_network | trim | length > 0
+      - n.layer_dc_policy_network | trim | length > 0
+      - n.layer_branch_policy_network | trim | lower != n.layer_dc_policy_network | trim | lower
+      - branch_https_package | trim | length > 0
+      - dc_https_package | trim | length > 0
+      - branch_https_package | trim | lower != dc_https_package | trim | lower
+    fail_msg: Set distinct, nonempty branch and DC names for policy packages, access layers and HTTPS layers.

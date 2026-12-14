@@ -1,0 +1,27 @@
+---
+- name: Publish policy changes for {{ policy_package }}
+  block:
+    - name: Publish session
+      check_point.mgmt.cp_mgmt_publish:
+        wait_for_task: true
+      register: policy_publish
+  rescue:
+    - name: Read the failed publish task from management
+      vars:
+        task_ids: >-
+          {{ policy_publish.msg | default('') |
+             regex_findall('(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}') }}
+      check_point.mgmt.cp_mgmt_task_facts:
+        task_id: "{{ task_ids[:1] }}"
+        details_level: full
+      when: task_ids | length > 0
+      register: policy_publish_details
+      failed_when: false
+
+    - name: Report the publish failure to AWX
+      ansible.builtin.fail:
+        msg:
+          publish_error: "{{ policy_publish.msg | default('Policy publish failed') }}"
+          management_details: >-
+            {{ policy_publish_details.ansible_facts.task | default(policy_publish_details.task) |
+               default(policy_publish_details.msg | default('No task details returned')) }}

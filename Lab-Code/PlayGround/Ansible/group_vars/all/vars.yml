@@ -1,18 +1,16 @@
 # --- Management connection ────────────────────────────────────────────
-checkpoint_server:                    "192.168.30.51"
-checkpoint_session_name:              "PlayGround policy pack session"
 checkpoint_ignore_server_certificate: true
 ignore_warnings:                      true
 
 
-# --- Policy package and lazers─────────────────────────────────────────
+# --- Policy packages and layers─────────────────────────────────────────
 branch_policy_package_name:      "Branch"
 dc_policy_package_name:          "HQ"
 branch_https_package:            "Branch Outbound HTTPS"
 dc_https_package:                "HQ Outbound HTTPS"
 
 # --- Unified resource name map ─────────────────────────────────────────
-resource_name_map: 
+resource_name_map:
   layer_branch_policy_network: "BranchOffice Network"
   layer_dc_policy_network:     "DataCenter Network"
 
@@ -207,8 +205,6 @@ resource_name_map:
   layer_implicit_cleanup:           "drop"
 
   # ── Gateway / variables ─────────────────────────────────────────────
-  val_sic_datacenter:               "vpn123"
-  val_sic_branch:                   "vpn123"
   iface_type_external:              "External"
   iface_topology_external:          "EXTERNAL"
   iface_type_internal:              "Internal"
