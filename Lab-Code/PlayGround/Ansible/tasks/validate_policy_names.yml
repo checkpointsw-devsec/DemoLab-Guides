@@ -5,9 +5,9 @@
       - branch_policy_package_name | trim | length > 0
       - dc_policy_package_name | trim | length > 0
       - branch_policy_package_name | trim | lower != dc_policy_package_name | trim | lower
-      - n.layer_branch_policy_network | trim | length > 0
-      - n.layer_dc_policy_network | trim | length > 0
-      - n.layer_branch_policy_network | trim | lower != n.layer_dc_policy_network | trim | lower
+      - resource_name_map.layer_branch_policy_network | trim | length > 0
+      - resource_name_map.layer_dc_policy_network | trim | length > 0
+      - resource_name_map.layer_branch_policy_network | trim | lower != resource_name_map.layer_dc_policy_network | trim | lower
       - branch_https_package | trim | length > 0
       - dc_https_package | trim | length > 0
       - branch_https_package | trim | lower != dc_https_package | trim | lower

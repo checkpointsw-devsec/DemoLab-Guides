@@ -8,39 +8,39 @@
       ignore_errors: false
       state: present
   block:
-    - name: Add {{ n.section_management }} section
+    - name: Add {{ resource_name_map.section_management }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_management }}"
+        name: "{{ resource_name_map.section_management }}"
         position: top
 
-    - name: Add {{ n.section_sdwan_vpn_probing }} section
+    - name: Add {{ resource_name_map.section_sdwan_vpn_probing }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_sdwan_vpn_probing }}"
+        name: "{{ resource_name_map.section_sdwan_vpn_probing }}"
 
-    - name: Add {{ n.section_isp_probing }} section
+    - name: Add {{ resource_name_map.section_isp_probing }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_isp_probing }}"
+        name: "{{ resource_name_map.section_isp_probing }}"
 
-    - name: Add {{ n.section_services }} section
+    - name: Add {{ resource_name_map.section_services }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_services }}"
+        name: "{{ resource_name_map.section_services }}"
 
-    - name: Add {{ n.section_vpn_overlay }} section
+    - name: Add {{ resource_name_map.section_vpn_overlay }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_vpn_overlay }}"
+        name: "{{ resource_name_map.section_vpn_overlay }}"
 
-    - name: Add {{ n.section_mcp_visibility }} section
+    - name: Add {{ resource_name_map.section_mcp_visibility }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_mcp_visibility }}"
+        name: "{{ resource_name_map.section_mcp_visibility }}"
 
-    - name: Add {{ n.section_outbound }} section
+    - name: Add {{ resource_name_map.section_outbound }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_outbound }}"
+        name: "{{ resource_name_map.section_outbound }}"
 
-    - name: Add {{ n.section_Monitor_other_traffic }} section
+    - name: Add {{ resource_name_map.section_Monitor_other_traffic }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_Monitor_other_traffic }}"
+        name: "{{ resource_name_map.section_Monitor_other_traffic }}"
 
-    - name: Add {{ n.section_cleanup }} section
+    - name: Add {{ resource_name_map.section_cleanup }} section
       check_point.mgmt.cp_mgmt_access_section:
-        name: "{{ n.section_cleanup }}"
+        name: "{{ resource_name_map.section_cleanup }}"

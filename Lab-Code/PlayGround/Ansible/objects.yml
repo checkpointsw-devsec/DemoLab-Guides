@@ -1,5 +1,5 @@
 ---
-- name: SD-WAN Policy Pack — objects
+- name: PlayGround Policy Pack — objects
   hosts: checkpoint_mgmt
   gather_facts: false
   connection: httpapi
@@ -7,8 +7,6 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
-    - vars/checkpoint.yml
-    - vars/objects.yml
 
   # Keep all object writes in the current session until the final publish.
   module_defaults:
@@ -43,12 +41,12 @@
         fail_msg: Object names must be distinct and nonempty. Use numeric ip_version 4 or 6.
 
   tasks:
-    - name: Create TCP service — {{ n.service_tcp_gaiawebui }}
+    - name: Create TCP service — {{ resource_name_map.service_tcp_gaiawebui }}
       check_point.mgmt.cp_mgmt_service_tcp:
-        name: "{{ n.service_tcp_gaiawebui }}"
-        port: "{{ n.service_gaiawebui_port }}"
+        name: "{{ resource_name_map.service_tcp_gaiawebui }}"
+        port: "{{ resource_name_map.service_gaiawebui_port }}"
         ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
+        ignore_errors: "{{ resource_name_map.val_false }}"
 
     - name: Create ISP hosts with multiple interfaces
       check_point.mgmt.cp_mgmt_host:
@@ -65,11 +63,11 @@
         name: "{{ hostobj.name }}"
         ipv4_address: "{{ hostobj.ip_address if hostobj.ip_version == 4 else omit }}"
         ipv6_address: "{{ hostobj.ip_address if hostobj.ip_version == 6 else omit }}"
-        color: "{{ n.color_black }}"
+        color: "{{ resource_name_map.color_black }}"
         nat_settings:
-          auto_rule: "{{ n.val_false }}"
+          auto_rule: "{{ resource_name_map.val_false }}"
         ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
+        ignore_errors: "{{ resource_name_map.val_false }}"
       loop: "{{ checkpoint_host_objects | sort(attribute='ip_version') }}"
       loop_control:
         loop_var: hostobj
@@ -92,9 +90,9 @@
     - name: Create DNS domains
       check_point.mgmt.cp_mgmt_dns_domain:
         name: "{{ domain_name }}"
-        is_sub_domain: "{{ n.val_true }}"
+        is_sub_domain: "{{ resource_name_map.val_true }}"
         ignore_warnings: "{{ ignore_warnings }}"
-        ignore_errors: "{{ n.val_false }}"
+        ignore_errors: "{{ resource_name_map.val_false }}"
       loop: "{{ checkpoint_dns_domains }}"
       loop_control:
         loop_var: domain_name

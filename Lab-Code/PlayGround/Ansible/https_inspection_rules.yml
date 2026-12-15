@@ -7,7 +7,6 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
-    - vars/checkpoint.yml
 
   vars:
     standard_https_layer: "{{ standard_package.ansible_facts.package['https-inspection-layers']['outbound-https-layer']['name'] }}"
@@ -16,13 +15,13 @@
     # Validate both rule endpoints before editing the layer.
     - name: Verify the source network for HTTPS inspection
       check_point.mgmt.cp_mgmt_network_facts:
-        name: "{{ n.net_branch1_v4_AI }}"
+        name: "{{ resource_name_map.net_branch1_v4_AI }}"
         details_level: standard
       changed_when: false
 
     - name: Verify the destination DNS domain for HTTPS inspection
       check_point.mgmt.cp_mgmt_dns_domain_facts:
-        name: "{{ n.testDomain_object1 }}"
+        name: "{{ resource_name_map.testDomain_object1 }}"
         details_level: standard
       changed_when: false
 
@@ -71,9 +70,9 @@
         name: Inspect AI test domain
         position: top
         source:
-          - "{{ n.net_branch1_v4_AI }}"
+          - "{{ resource_name_map.net_branch1_v4_AI }}"
         destination:
-          - "{{ n.testDomain_object1 }}"
+          - "{{ resource_name_map.testDomain_object1 }}"
         enabled: true
         action: Inspect
         track: Log

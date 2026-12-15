@@ -1,154 +1,48 @@
-# --- Management connection ────────────────────────────────────────────
+---
+# Management connection (host and domain come from inventory)
+ansible_network_os: check_point.mgmt.checkpoint
+ansible_httpapi_use_ssl: true
+ansible_checkpoint_validate_certs: "{{ not (checkpoint_ignore_server_certificate | bool) }}"
+ansible_httpapi_validate_certs: "{{ not (checkpoint_ignore_server_certificate | bool) }}"
+ansible_user: ""
+ansible_password: ""
+ansible_checkpoint_use_api_key: true
+ansible_api_key: "{{ vault_checkpoint_api_key }}"
+ansible_checkpoint_domain: "{{ checkpoint_cloud_mgmt_id }}"
+
 checkpoint_ignore_server_certificate: true
 ignore_warnings:                      true
 
-
-# --- Policy packages and layers─────────────────────────────────────────
-branch_policy_package_name:      "Branch"
+# Policy packages and layers
+branch_policy_package_name: "Branch"
 dc_policy_package_name:          "HQ"
 branch_https_package:            "Branch Outbound HTTPS"
 dc_https_package:                "HQ Outbound HTTPS"
 
-# --- Unified resource name map ─────────────────────────────────────────
+# Names and settings used by policy tasks
 resource_name_map:
   layer_branch_policy_network: "BranchOffice Network"
   layer_dc_policy_network:     "DataCenter Network"
-
-  host_hq_win10-v4:            "hq-win10-ipv4"
-  host_hq_win10_ipv4:          "192.168.30.20"
-
-  host_hq_win10-v6:             "hq-win10-ipv6"
-  host_hq-win10_ipv6:           "a192:168:30::20"
-
-  host_hq_winDC-v4:            "hq-winDC-ipv4"
-  host_hq_winDC_ipv4:          "192.168.30.30"
-
-  host_hq_winDC-v6:             "hq-winDC-ipv6"
-  host_hq-winDC_ipv6:           "a192:168:30::30"
-
-  host_hq_lnx-v4:              "hq-Linux-ipv4"
-  host_hq_lnx_ipv4:            "192.168.30.40"
-
-  host_hq_lnx-v6:              "hq-Linux-ipv6"
-  host_hq-lnx_ipv6:            "a192:168:30::40"
-
   host_gw_back_int-v4:         "Branch1-gw_magg1_int_v4"
-  host_gw_back_int_ipv4:       "172.30.1.1"
-
-  host_gw_back_int-v6:         "Branch1-gw_magg1_int_v6"
-  host_gw_back_int_ipv6:       "a172:30:1::1"
-
-  host_Branch1_lnx-v4:         "Branch1-LNX-ipv4"
-  host_Branch1_lnx_ipv4:       "172.30.1.60"
-
-  host_Branch1_lnx0-v6:        "Branch1-LNX-ipv6"
-  host_Branch1_lnx_ipv6:       "a172:30:1::60"
-
-  host_Branch1_win10-v4:       "Branch1-win10-ipv4"
-  host_Branch1_win10_ipv4:     "172.30.1.70"
-
-  host_Branch1_win10-v6:       "Branch1-win10-ipv6"
-  host_Branch1_win10_ipv6:     "a172:30:1::70"
-
-  host_Branch2_lnx-v4:         "Branch2-LNX-ipv4"
-  host_Branch2_lnx_ipv4:       "172.40.1.60"
-
-  host_Branch2_lnx0-v6:        "Branch2-LNX-ipv6"
-  host_Branch2_lnx_ipv6:       "a172:40:1::60"
-
-  host_Branch2_win10-v4:       "Branch2-win10-ipv4"
-  host_Branch2_win10_ipv4:     "172.40.1.70"
-
-  host_Branch2_win10-v6:       "Branch2-win10-ipv6"
-  host_Branch2_win10_ipv6:     "a172:40:1::70"
-
-  host_branch1_v4_AI:           "AI Server"
-  host_branch1_ipv4_AI:         "172.30.2.10"
-
 
   # ── Generated Networks ───────────────────────────────────────────────
-  net_ISP1_DC1_v4:              "net_10.160.11.0_24"
-  net_ISP1_DC1_ipv4:            "10.160.11.0"
-  net_ISP1_DC1_v6:              "net_1000:160:11::_64"
-  net_ISP1_DC1_ipv6:            "1000:160:11::"
-
-  net_ISP2_DC1_v4:               "net_10.160.12.0_24"
-  net_ISP2_DC1_ipv4:             "10.160.12.0"
-  net_ISP2_DC1_v6:               "net_1000:160:12::_64"
-  net_ISP2_DC1_ipv6:             "1000:160:12::"
-
-  net_ISP1_DC2_v4:               "net_10.160.21.0_24"
-  net_ISP1_DC2_ipv4:            "10.160.21.0"
-  net_ISP1_DC2_v6:              "net_1000:160:21::_64"
-  net_ISP1_DC2_ipv6:            "1000:160:21::"
-
-  net_ISP2_DC2_v4:               "net_10.160.22.0_24"
-  net_ISP2_DC2_ipv4:            "10.160.22.0"
-  net_ISP2_DC2_v6:              "net_1000:160:22::_64"
-  net_ISP2_DC2_ipv6:            "1000:160:22::"
-
-  net_ISP1_branch1_v4:           "net_10.160.31.0_24"
-  net_ISP1_branch1_ipv4:        "10.160.31.0"
-  net_ISP1_branch1_v6:          "net_1000:160:31::_64"
-  net_ISP1_branch1_ipv6:        "1000:160:31::"
-
-  net_ISP2_branch1_v4:           "net_10.160.32.0_24"
-  net_ISP2_branch1_ipv4:        "10.160.32.0"
-  net_ISP2_branch1_v6:          "net_1000:160:32::_64"
-  net_ISP2_branch1_ipv6:        "1000:160:32::"
-
-  net_ISP1_branch2_v4:           "net_10.160.41.0_24"
-  net_ISP1_branch2_ipv4:        "10.160.41.0"
-  net_ISP1_branch2_v6:          "net_1000:160:41::_64"
-  net_ISP1_branch2_ipv6:        "1000:160:41::"
-
-  net_ISP2_branch2_v4:           "net_10.160.42.0_24"
-  net_ISP2_branch2_ipv4:        "10.160.42.0"
-  net_ISP2_branch2_v6:          "net_1000:160:42::_64"
-  net_ISP2_branch2_ipv6:        "1000:160:42::"
-
   net_branch1_v4:               "net_172.30.1.0_24"
-  net_branch1_ipv4:            "172.30.1.0"
-  net_branch1_v6:               "net_a172:30:1::_64"
-  net_branch1_ipv6:            "a172:30:1::"
-
   net_branch1_v4_AI:           "Sovereign AI Network"
-  net_branch1_ipv4_AI:         "172.30.2.0"
-  net_branch1_v6_AI:           "Sovereign AI Network_V6"
-  net_branch1_ipv6_AI:         "a172:30:2::"
-
-  
-  net_branch2_v4:               "net_172.40.1.0_24"
-  net_branch2_ipv4:            "172.40.1.0"
-  net_branch2_v6:               "net_a172:40:1::_64"
-  net_branch2_ipv6:            "a172:40:1::"
-  
   net_datacenter_v4:           "net_192.168.30.0_24"
-  net_datacenter_ipv4:         "192.168.30.0"
-  net_datacenter_v6:           "net_a192:168:30::_64"
-  net_datacenter_ipv6:         "a192:168:30::"
-
   testDomain_object:          ".heise.de"
   testDomain_object1:          ".gpt-paolo.openai.azure.com"
 
   # ── Pre-existing objects (must already exist on the target) ─────────
   object_any:                       "Any"
   object_bra_dc_community:          "Bra_DC_Community"
-
   service_echo_request:             "echo-request"
   service_dns:                      "DNS"
   service_ntp:                      "NTP"
   service_ssh:                      "SSH"
-
-  network_branch:                   "Branch_Network"
-  network_datacenter:               "Datacenter_Network"
   network_internet:                 "Internet"
-
   host_isp1_gw:                      "ISP1"
   host_isp2_gw:                      "ISP2"
-
   gateway_branch:                   "branch-gw"
-  gateway_smb:                      "branch2-smb1"
   gateway_datacenter:               "hq-exl-gw"
   gateway2_datacenter:               "hq-vsn-gw"
 
@@ -184,9 +78,6 @@ resource_name_map:
   track_log:                        "Log"
   track_detailed_log:               "Detailed Log"
 
-  # ── Position keyword ────────────────────────────────────────────────
-  position_top:                     "top"
-
   # ── Boolean values ──────────────────────────────────────────────────
   val_true:                         true
   val_false:                        false
@@ -198,77 +89,214 @@ resource_name_map:
   # ── Service object settings ─────────────────────────────────────────
   service_tcp_gaiawebui:            "GaiaWebUI"
   service_gaiawebui_port:           "443"
-  
-  # ── Network object settings ─────────────────────────────────────────
-  network_mask_length:              24
-  network_broadcast:                "allow"
-  nat_method_hide:                  "hide"
-  nat_hide_behind:                  "gateway"
-
-  # ── Access layer settings ───────────────────────────────────────────
-  layer_implicit_cleanup:           "drop"
-
-  # ── Gateway / variables ─────────────────────────────────────────────
-  iface_type_external:              "External"
-  iface_topology_external:          "EXTERNAL"
-  iface_type_internal:              "Internal"
-  iface_topology_internal:          "INTERNAL"
-  iface_spoofing_action:            "Detect"
-  iface_topology_internal_desc:     "Network defined by the interface ip and net mask"
-
-  # ── VPN community settings ──────────────────────────────────────────
-  vpn_enc_method:                   "PREFER_IKEV2_SUPPORT_IKEV1"
-  vpn_enc_suite:                    "CUSTOM"
-  vpn_p1_integrity:                 "SHA-256"
-  vpn_p1_dh_group:                  "GROUP_14"
-  vpn_p1_encryption:                "AES-256"
-  vpn_p1_rekey_time:                1440
-  vpn_p2_integrity:                 "SHA-256"
-  vpn_p2_encryption:                "AES-256"
-  vpn_p2_dh_group:                  "GROUP_14"
-  vpn_p2_rekey_time:                3600
 
   # ── Policy package settings ─────────────────────────────────────────
   branch_package_color:                    "blue"
   dc_package_color:                 "red"
   package_comments:                 "PlayGround policy: branch and datacenter layers"
-  package_layer_branch_position:    1
-  package_layer_dc_position:        2
 
+# Object catalog
+checkpoint_network_objects:
+  - name: "net_10.160.11.0_24"
+    subnet: "10.160.11.0"
+    mask_length: 24
+    ip_version: 4
 
-# --- Gateway configuration -------------------------------------------
-# Interface names must match the actual NIC names on each gateway.
+  - name: "net_1000:160:11::_64"
+    subnet: "1000:160:11::"
+    mask_length: 64
+    ip_version: 6
 
-gateway_config:
+  - name: "net_10.160.12.0_24"
+    subnet: "10.160.12.0"
+    mask_length: 24
+    ip_version: 4
 
-  gw_version:                       "R82.10"
+  - name: "net_1000:160:12::_64"
+    subnet: "1000:160:12::"
+    mask_length: 64
+    ip_version: 6
 
-  # Branch gateway (ISG-GW) ───────────────────────────────────────────
-  gw_branch_ip:                     "10.160.31.1"
+  - name: "net_10.160.21.0_24"
+    subnet: "10.160.21.0"
+    mask_length: 24
+    ip_version: 4
 
-  gw_branch_ext1_name:              "eth0"
-  gw_branch_ext1_ip:                "10.160.31.1"     # ISP-1 external IP
-  gw_branch_ext1_masklen:           "24"
+  - name: "net_1000:160:21::_64"
+    subnet: "1000:160:21::"
+    mask_length: 64
+    ip_version: 6
 
-  gw_branch_ext2_name:              "eth1"
-  gw_branch_ext2_ip:                "10.160.32.1"     # ISP-2 external IP
-  gw_branch_ext2_masklen:           "24"
+  - name: "net_10.160.22.0_24"
+    subnet: "10.160.22.0"
+    mask_length: 24
+    ip_version: 4
 
-  gw_branch_int_name:               "eth2"
-  gw_branch_int_ip:                 "172.30.1.1"      # LAN-side IP
-  gw_branch_int_masklen:            "24"
+  - name: "net_1000:160:22::_64"
+    subnet: "1000:160:22::"
+    mask_length: 64
+    ip_version: 6
 
-  # Datacenter gateway ────────────────────────────────────────────────
-  gw_dc_ip:                         "192.168.30.1"
+  - name: "net_10.160.31.0_24"
+    subnet: "10.160.31.0"
+    mask_length: 24
+    ip_version: 4
 
-  gw_dc_ext1_name:                  "eth0"
-  gw_dc_ext1_ip:                    "10.160.11.1"     # ISP-1 external IP
-  gw_dc_ext1_masklen:               "24"
+  - name: "net_1000:160:31::_64"
+    subnet: "1000:160:31::"
+    mask_length: 64
+    ip_version: 6
 
-  gw_dc_ext2_name:                  "eth1"
-  gw_dc_ext2_ip:                    "10.160.12.1"     # ISP-2 external IP
-  gw_dc_ext2_masklen:               "24"
+  - name: "net_10.160.32.0_24"
+    subnet: "10.160.32.0"
+    mask_length: 24
+    ip_version: 4
 
-  gw_dc_int_name:                   "eth2"
-  gw_dc_int_ip:                     "192.168.30.1"    # LAN-side IP
-  gw_dc_int_masklen:                "24"
+  - name: "net_1000:160:32::_64"
+    subnet: "1000:160:32::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "net_10.160.41.0_24"
+    subnet: "10.160.41.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "net_1000:160:41::_64"
+    subnet: "1000:160:41::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "net_10.160.42.0_24"
+    subnet: "10.160.42.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "net_1000:160:42::_64"
+    subnet: "1000:160:42::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ resource_name_map.net_branch1_v4 }}"
+    subnet: "172.30.1.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "net_a172:30:1::_64"
+    subnet: "a172:30:1::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ resource_name_map.net_branch1_v4_AI }}"
+    subnet: "172.30.2.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "Sovereign AI Network_V6"
+    subnet: "a172:30:2::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "net_172.40.1.0_24"
+    subnet: "172.40.1.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "net_a172:40:1::_64"
+    subnet: "a172:40:1::"
+    mask_length: 64
+    ip_version: 6
+
+  - name: "{{ resource_name_map.net_datacenter_v4 }}"
+    subnet: "192.168.30.0"
+    mask_length: 24
+    ip_version: 4
+
+  - name: "net_a192:168:30::_64"
+    subnet: "a192:168:30::"
+    mask_length: 64
+    ip_version: 6
+
+checkpoint_host_objects:
+  - name: "hq-win10-ipv4"
+    ip_address: "192.168.30.20"
+    ip_version: 4
+
+  - name: "hq-win10-ipv6"
+    ip_address: "a192:168:30::20"
+    ip_version: 6
+
+  - name: "hq-winDC-ipv4"
+    ip_address: "192.168.30.30"
+    ip_version: 4
+
+  - name: "hq-winDC-ipv6"
+    ip_address: "a192:168:30::30"
+    ip_version: 6
+
+  - name: "hq-Linux-ipv4"
+    ip_address: "192.168.30.40"
+    ip_version: 4
+
+  - name: "hq-Linux-ipv6"
+    ip_address: "a192:168:30::40"
+    ip_version: 6
+
+  - name: "{{ resource_name_map['host_gw_back_int-v4'] }}"
+    ip_address: "172.30.1.1"
+    ip_version: 4
+
+  - name: "Branch1-gw_magg1_int_v6"
+    ip_address: "a172:30:1::1"
+    ip_version: 6
+
+  - name: "Branch1-LNX-ipv4"
+    ip_address: "172.30.1.60"
+    ip_version: 4
+
+  - name: "Branch1-LNX-ipv6"
+    ip_address: "a172:30:1::60"
+    ip_version: 6
+
+  - name: "Branch1-win10-ipv4"
+    ip_address: "172.30.1.70"
+    ip_version: 4
+
+  - name: "Branch1-win10-ipv6"
+    ip_address: "a172:30:1::70"
+    ip_version: 6
+
+  - name: "Branch2-LNX-ipv4"
+    ip_address: "172.40.1.60"
+    ip_version: 4
+
+  - name: "Branch2-LNX-ipv6"
+    ip_address: "a172:40:1::60"
+    ip_version: 6
+
+  - name: "Branch2-win10-ipv4"
+    ip_address: "172.40.1.70"
+    ip_version: 4
+
+  - name: "Branch2-win10-ipv6"
+    ip_address: "a172:40:1::70"
+    ip_version: 6
+
+# The first interface supplies the host's primary IPv4 address.
+checkpoint_isp_hosts:
+  - name: "{{ resource_name_map.host_isp1_gw }}"
+    interfaces:
+      - {name: eth0, subnet4: 10.160.11.254, mask_length4: 32}
+      - {name: eth1, subnet4: 10.160.21.254, mask_length4: 32}
+      - {name: eth2, subnet4: 10.160.31.254, mask_length4: 32}
+      - {name: eth3, subnet4: 10.160.41.254, mask_length4: 32}
+  - name: "{{ resource_name_map.host_isp2_gw }}"
+    interfaces:
+      - {name: eth0, subnet4: 10.160.12.254, mask_length4: 32}
+      - {name: eth1, subnet4: 10.160.22.254, mask_length4: 32}
+      - {name: eth2, subnet4: 10.160.32.254, mask_length4: 32}
+      - {name: eth3, subnet4: 10.160.42.254, mask_length4: 32}
+
+checkpoint_dns_domains:
+  - "{{ resource_name_map.testDomain_object }}"
+  - "{{ resource_name_map.testDomain_object1 }}"

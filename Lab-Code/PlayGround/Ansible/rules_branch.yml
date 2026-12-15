@@ -7,11 +7,10 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
-    - vars/checkpoint.yml
 
   module_defaults:
     check_point.mgmt.cp_mgmt_access_rule:
-      layer: "{{ n.layer_branch_policy_network }}"
+      layer: "{{ resource_name_map.layer_branch_policy_network }}"
       search_entire_rulebase: true
       ignore_warnings: "{{ ignore_warnings }}"
       ignore_errors: false
@@ -21,9 +20,9 @@
     - name: Validate policy names
       ansible.builtin.import_tasks: tasks/validate_policy_names.yml
 
-    - name: "Verify management host {{ n['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
+    - name: "Verify management host {{ resource_name_map['host_gw_back_int-v4'] }} on {{ ansible_host | default(inventory_hostname) }} in {{ ansible_checkpoint_domain }}"
       check_point.mgmt.cp_mgmt_host_facts:
-        name: "{{ n['host_gw_back_int-v4'] }}"
+        name: "{{ resource_name_map['host_gw_back_int-v4'] }}"
         details_level: standard
       changed_when: false
 
@@ -33,17 +32,17 @@
         name: "{{ branch_policy_package_name }}"
         access: true
         threat_prevention: true
-        color: "{{ n.branch_package_color }}"
-        comments: "{{ n.package_comments }}"
+        color: "{{ resource_name_map.branch_package_color }}"
+        comments: "{{ resource_name_map.package_comments }}"
         installation_targets:
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_branch }}"
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
 
-    - name: Enable application control and URL filtering on {{ n.layer_branch_policy_network }}
+    - name: Enable application control and URL filtering on {{ resource_name_map.layer_branch_policy_network }}
       check_point.mgmt.cp_mgmt_access_layer:
-        name: "{{ n.layer_branch_policy_network }}"
+        name: "{{ resource_name_map.layer_branch_policy_network }}"
         applications_and_url_filtering: true
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
@@ -54,7 +53,7 @@
         name: "{{ branch_policy_package_name }}"
         access_layers:
           value:
-            - "{{ n.layer_branch_policy_network }}"
+            - "{{ resource_name_map.layer_branch_policy_network }}"
         ignore_warnings: "{{ ignore_warnings }}"
         ignore_errors: false
         state: present
@@ -68,213 +67,213 @@
     - name: Configure Branch access sections
       ansible.builtin.import_tasks: tasks/access_sections.yml
       vars:
-        access_layer: "{{ n.layer_branch_policy_network }}"
+        access_layer: "{{ resource_name_map.layer_branch_policy_network }}"
 
-    - name: "BRANCH | Rule 1 — {{ n.rule_management }}"
+    - name: "BRANCH | Rule 1 — {{ resource_name_map.rule_management }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_management }}"
+        name: "{{ resource_name_map.rule_management }}"
         relative_position:
-          top: "{{ n.section_management }}"
+          top: "{{ resource_name_map.section_management }}"
         enabled: true
-        action: "{{ n.action_accept }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         destination:
-          - "{{ n.gateway_datacenter }}"
-          - "{{ n.gateway_branch }}"
-          - "{{ n['host_gw_back_int-v4'] }}"
+          - "{{ resource_name_map.gateway_datacenter }}"
+          - "{{ resource_name_map.gateway_branch }}"
+          - "{{ resource_name_map['host_gw_back_int-v4'] }}"
         service:
-          - "{{ n.service_tcp_gaiawebui }}"
-          - "{{ n.service_ssh }}"
+          - "{{ resource_name_map.service_tcp_gaiawebui }}"
+          - "{{ resource_name_map.service_ssh }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 2 — {{ n.rule_sdwan_vpn_probing }}"
+    - name: "BRANCH | Rule 2 — {{ resource_name_map.rule_sdwan_vpn_probing }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_sdwan_vpn_probing }}"
+        name: "{{ resource_name_map.rule_sdwan_vpn_probing }}"
         relative_position:
-          top: "{{ n.section_sdwan_vpn_probing }}"
+          top: "{{ resource_name_map.section_sdwan_vpn_probing }}"
         enabled: true
-        action: "{{ n.action_accept }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.gateway_datacenter }}"
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_datacenter }}"
+          - "{{ resource_name_map.gateway_branch }}"
         destination:
-          - "{{ n.gateway_branch }}"
-          - "{{ n.gateway_datacenter }}"
+          - "{{ resource_name_map.gateway_branch }}"
+          - "{{ resource_name_map.gateway_datacenter }}"
         service:
-          - "{{ n.service_echo_request }}"
+          - "{{ resource_name_map.service_echo_request }}"
         install_on:
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_branch }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 3 — {{ n.rule_isp_probing }}"
+    - name: "BRANCH | Rule 3 — {{ resource_name_map.rule_isp_probing }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_isp_probing }}"
+        name: "{{ resource_name_map.rule_isp_probing }}"
         relative_position:
-          top: "{{ n.section_isp_probing }}"
+          top: "{{ resource_name_map.section_isp_probing }}"
         enabled: true
-        action: "{{ n.action_accept }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.gateway_branch }}"
-          - "{{ n.host_isp1_gw }}"
-          - "{{ n.host_isp2_gw }}"
+          - "{{ resource_name_map.gateway_branch }}"
+          - "{{ resource_name_map.host_isp1_gw }}"
+          - "{{ resource_name_map.host_isp2_gw }}"
         destination:
-          - "{{ n.gateway_branch }}"
-          - "{{ n.host_isp1_gw }}"
-          - "{{ n.host_isp2_gw }}"
+          - "{{ resource_name_map.gateway_branch }}"
+          - "{{ resource_name_map.host_isp1_gw }}"
+          - "{{ resource_name_map.host_isp2_gw }}"
         service:
-          - "{{ n.service_echo_request }}"
+          - "{{ resource_name_map.service_echo_request }}"
           - BGP
         install_on:
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_branch }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 4 — {{ n.rule_icmp }}"
+    - name: "BRANCH | Rule 4 — {{ resource_name_map.rule_icmp }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_icmp }}"
+        name: "{{ resource_name_map.rule_icmp }}"
         relative_position:
-          top: "{{ n.section_services }}"
-        action: "{{ n.action_accept }}"
+          top: "{{ resource_name_map.section_services }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         service:
-          - "{{ n.service_echo_request }}"
-        vpn: "{{ n.object_any }}"
+          - "{{ resource_name_map.service_echo_request }}"
+        vpn: "{{ resource_name_map.object_any }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 5 — {{ n.rule_dns }}"
+    - name: "BRANCH | Rule 5 — {{ resource_name_map.rule_dns }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_dns }}"
+        name: "{{ resource_name_map.rule_dns }}"
         relative_position:
-          below: "{{ n.rule_icmp }}"
-        action: "{{ n.action_accept }}"
+          below: "{{ resource_name_map.rule_icmp }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         service:
-          - "{{ n.service_dns }}"
-        vpn: "{{ n.object_any }}"
+          - "{{ resource_name_map.service_dns }}"
+        vpn: "{{ resource_name_map.object_any }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 6 — {{ n.rule_ntp }}"
+    - name: "BRANCH | Rule 6 — {{ resource_name_map.rule_ntp }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_ntp }}"
+        name: "{{ resource_name_map.rule_ntp }}"
         relative_position:
-          below: "{{ n.rule_dns }}"
-        action: "{{ n.action_accept }}"
+          below: "{{ resource_name_map.rule_dns }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         service:
-          - "{{ n.service_ntp }}"
-        vpn: "{{ n.object_any }}"
+          - "{{ resource_name_map.service_ntp }}"
+        vpn: "{{ resource_name_map.object_any }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 7 — {{ n.rule_vpn_dc_to_branch }}"
+    - name: "BRANCH | Rule 7 — {{ resource_name_map.rule_vpn_dc_to_branch }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_vpn_dc_to_branch }}"
+        name: "{{ resource_name_map.rule_vpn_dc_to_branch }}"
         relative_position:
-          top: "{{ n.section_vpn_overlay }}"
-        action: "{{ n.action_accept }}"
+          top: "{{ resource_name_map.section_vpn_overlay }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_datacenter_v4 }}"
+          - "{{ resource_name_map.net_datacenter_v4 }}"
         destination:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         service:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         vpn_list:
           - community:
-              - "{{ n.object_bra_dc_community }}"
+              - "{{ resource_name_map.object_bra_dc_community }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
-    - name: "BRANCH | Rule 8 — {{ n.rule_vpn_branch_to_dc }}"
+    - name: "BRANCH | Rule 8 — {{ resource_name_map.rule_vpn_branch_to_dc }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_vpn_branch_to_dc }}"
+        name: "{{ resource_name_map.rule_vpn_branch_to_dc }}"
         relative_position:
-          below: "{{ n.rule_vpn_dc_to_branch }}"
-        action: "{{ n.action_accept }}"
+          below: "{{ resource_name_map.rule_vpn_dc_to_branch }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.net_datacenter_v4 }}"
+          - "{{ resource_name_map.net_datacenter_v4 }}"
         service:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         vpn_list:
           - community:
-              - "{{ n.object_bra_dc_community }}"
+              - "{{ resource_name_map.object_bra_dc_community }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
           per_connection: true
           per_session: true
           accounting: true
 
-    - name: "BRANCH | Rule 9 — {{ n.rule_to_internet_via_vpn }}"
+    - name: "BRANCH | Rule 9 — {{ resource_name_map.rule_to_internet_via_vpn }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_to_internet_via_vpn }}"
+        name: "{{ resource_name_map.rule_to_internet_via_vpn }}"
         relative_position:
-          below: "{{ n.rule_vpn_branch_to_dc }}"
-        action: "{{ n.action_accept }}"
+          below: "{{ resource_name_map.rule_vpn_branch_to_dc }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.testDomain_object }}"
+          - "{{ resource_name_map.testDomain_object }}"
         service:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         vpn_list:
           - community:
-              - "{{ n.object_bra_dc_community }}"
+              - "{{ resource_name_map.object_bra_dc_community }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
           per_connection: true
           per_session: true
 
-    - name: "BRANCH | Rule 10 — {{ n.rule_internet }}"
+    - name: "BRANCH | Rule 10 — {{ resource_name_map.rule_internet }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_internet }}"
+        name: "{{ resource_name_map.rule_internet }}"
         relative_position:
-          top: "{{ n.section_outbound }}"
-        action: "{{ n.action_accept }}"
+          top: "{{ resource_name_map.section_outbound }}"
+        action: "{{ resource_name_map.action_accept }}"
         source:
-          - "{{ n.net_branch1_v4 }}"
+          - "{{ resource_name_map.net_branch1_v4 }}"
         destination:
-          - "{{ n.network_internet }}"
+          - "{{ resource_name_map.network_internet }}"
         service:
-          - "{{ n.object_any }}"
-        vpn: "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
+        vpn: "{{ resource_name_map.object_any }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
           per_connection: true
           per_session: true
           accounting: true
 
-    - name: "BRANCH | Rule 11 — {{ n.rule_cleanup }}"
+    - name: "BRANCH | Rule 11 — {{ resource_name_map.rule_cleanup }}"
       check_point.mgmt.cp_mgmt_access_rule:
-        name: "{{ n.rule_cleanup }}"
+        name: "{{ resource_name_map.rule_cleanup }}"
         relative_position:
-          top: "{{ n.section_cleanup }}"
-        action: "{{ n.action_drop }}"
+          top: "{{ resource_name_map.section_cleanup }}"
+        action: "{{ resource_name_map.action_drop }}"
         source:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         destination:
-          - "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
         service:
-          - "{{ n.object_any }}"
-        vpn: "{{ n.object_any }}"
+          - "{{ resource_name_map.object_any }}"
+        vpn: "{{ resource_name_map.object_any }}"
         install_on:
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_branch }}"
         track:
-          type: "{{ n.track_log }}"
+          type: "{{ resource_name_map.track_log }}"
 
     - name: Publish Branch policy changes
       ansible.builtin.import_tasks: tasks/publish_policy.yml

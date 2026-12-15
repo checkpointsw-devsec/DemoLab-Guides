@@ -7,21 +7,20 @@
   vars_files:
     - group_vars/all/vault.yml
     - group_vars/all/vars.yml
-    - vars/checkpoint.yml
 
   tasks:
 
-    - name: Create star VPN community — {{ n.object_bra_dc_community }}
+    - name: Create star VPN community — {{ resource_name_map.object_bra_dc_community }}
       check_point.mgmt.cp_mgmt_vpn_community_star:
-        name: "{{ n.object_bra_dc_community }}"
+        name: "{{ resource_name_map.object_bra_dc_community }}"
         comments: "Star VPN community: datacenter as center, branch as satellite"
-        color: "{{ n.color_blue }}"
+        color: "{{ resource_name_map.color_blue }}"
 
         center_gateways:
-          - "{{ n.gateway_datacenter }}"
+          - "{{ resource_name_map.gateway_datacenter }}"
 
         satellite_gateways:
-          - "{{ n.gateway_branch }}"
+          - "{{ resource_name_map.gateway_branch }}"
 
         tunnel_granularity: "per_subnet"
         vpn_routing: "to center and to other satellites"
